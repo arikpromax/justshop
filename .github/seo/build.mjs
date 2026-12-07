@@ -5,8 +5,8 @@
    бачить їх пізно й не завжди, а прев'ю в месенджерах — порожні. Тут
    для кожного товару й розділу робимо готову сторінку з назвою, ціною,
    фото й розміткою schema.org уже в самому файлі:
-     p/<номер товару>.html  — товар (шаблон — tovar.html)
-     c/<розділ>.html        — розділ каталогу (шаблон — katalog.html)
+     p/<номер>-<бренд-і-модель>/  — товар (шаблон — tovar.html)
+     c/<розділ>/                  — розділ каталогу (шаблон — katalog.html)
      sitemap.xml            — карта сайту: лише те, що є в наявності
    Сторінки — ті самі, що й звичайні: щойно завантажиться скрипт, він
    замінює текстову версію живою (ціни й залишки — свіжі з бази).
@@ -53,6 +53,30 @@ const szCmp = (a, b) => {
   const ia = ALPHA.indexOf(String(a).toUpperCase()), ib = ALPHA.indexOf(String(b).toUpperCase());
   if (ia > -1 && ib > -1) return ia - ib;
   return String(a).localeCompare(String(b), 'uk');
+};
+/* Адреса товару: номер + бренд і модель латиницею (p/1747-nike-dunk-low-gs-white-bordo/).
+   ТАК САМО рахують slugOf і tidyBrand в app.js — сайт ставить такі ж посилання; міняти лише разом. */
+const BRAND_ALIAS = { 'air jordan': 'Jordan', 'jordan brand': 'Jordan', 'nike sportswear': 'Nike', 'adidas originals': 'adidas', 'new balanse': 'New Balance', 'nb': 'New Balance' };
+const tidyBrand = b => { const k = String(b == null ? '' : b).trim(); return BRAND_ALIAS[k.toLowerCase()] || k; };
+const SLUG_TR = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', ё: 'io', ы: 'y', э: 'e', ъ: '' };
+const slugOf = (brand, name) => {
+  const words = (String(brand || '') + ' ' + String(name || '')).split(/[\s/]+/).filter(Boolean);
+  const lat = words.filter(w => /[a-z0-9]/i.test(w) && !/[а-яёіїєґ]/i.test(w));
+  const seen = new Set();
+  const list = (lat.length ? lat : words).filter(w => { const k = w.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  let s = list.join('-').toLowerCase()
+    .replace(/[а-яёіїєґ]/g, ch => SLUG_TR[ch] || '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (s.length > 60) s = s.slice(0, 60).replace(/-[^-]*$/, '');
+  return s;
+};
+// старі файли й теки генератора, яких більше немає в наборі, — прибираємо
+const tidyDir = (dir, keep) => {
+  for (const f of fs.readdirSync(dir)) {
+    if (keep.has(f)) continue;
+    const full = path.join(dir, f);
+    if (f.endsWith('.html') || fs.statSync(full).isDirectory()) fs.rmSync(full, { recursive: true, force: true });
+  }
 };
 // службові й тестові позиції Google не показуємо
 const isTest = p => /тестов|^test$/i.test(p.label) || /^test$/i.test(p.sku) || p.low < 10;
@@ -124,10 +148,12 @@ async function main() {
     const photos = (Array.isArray(x.photos) ? x.photos : []).concat(r.image_url ? [r.image_url] : [])
       .filter(u => /^https?:\/\//.test(u));
     const sizes = [...new Set(rows.map(s => String(s.size || '').trim()).filter(Boolean))].sort(szCmp);
+    const slug = slugOf(tidyBrand(x.brand), name);
+    const dir = r.id + (slug ? '-' + slug : '');
     return {
-      id: r.id, label, brand, sku: String(x.sku || '').replace(/__/g, ' + '), cat: x.cat || '',
+      id: r.id, dir, label, brand, sku: String(x.sku || '').replace(/__/g, ' + '), cat: x.cat || '',
       desc: String(r.text || '').trim(), photos, sizes, inStock, low, high,
-      url: `${SITE}/p/${r.id}.html`
+      url: `${SITE}/p/${dir}/`
     };
   }).filter(p => p.label && p.low > 0 && !isTest(p));
 
@@ -163,7 +189,7 @@ async function main() {
           }
     });
     const crumbs = [['Головна', SITE + '/'], ['Каталог', SITE + '/katalog.html']]
-      .concat(p.cat ? [[catName(p.cat), `${SITE}/c/${p.cat}.html`]] : []).concat([[p.label, p.url]]);
+      .concat(p.cat ? [[catName(p.cat), `${SITE}/c/${p.cat}/`]] : []).concat([[p.label, p.url]]);
     const extra = [
       `<meta property="product:price:amount" content="${p.low}">`,
       `<meta property="product:price:currency" content="UAH">`,
@@ -184,7 +210,7 @@ async function main() {
     html = swap(html, '<body data-page="tovar">', `<body data-page="tovar" data-id="p${p.id}">`, 'body');
     // текстова версія для пошуковиків; скрипт замінює її живою сторінкою товару
     const text = `
-      <nav class="mono"><a href="katalog.html">Каталог</a>${p.cat ? ` / <a href="c/${esc(p.cat)}.html">${esc(catName(p.cat))}</a>` : ''}</nav>
+      <nav class="mono"><a href="katalog.html">Каталог</a>${p.cat ? ` / <a href="c/${esc(p.cat)}/">${esc(catName(p.cat))}</a>` : ''}</nav>
       <h1>${esc(p.label)}</h1>
       ${p.photos[0] ? `<img src="${esc(p.photos[0])}" alt="${esc(p.label)}" width="600" height="600">` : ''}
       <p>${p.inStock ? 'Ціна' : 'Була ціна'}: ${esc(price)}${p.inStock ? '' : ' — зараз немає в наявності'}</p>
@@ -193,12 +219,13 @@ async function main() {
       ${p.desc ? `<p>${esc(p.desc)}</p>` : ''}
     `;
     html = swap(html, '<div class="pdp" id="pdp"></div>', `<div class="pdp" id="pdp">${text}</div>`, '#pdp');
-    const file = p.id + '.html';
-    keepP.add(file);
-    fs.writeFileSync(path.join(outP, file), html);
+    keepP.add(p.dir);
+    fs.mkdirSync(path.join(outP, p.dir), { recursive: true });
+    fs.writeFileSync(path.join(outP, p.dir, 'index.html'), html);
   }
-  // сторінки товарів, яких більше немає в базі, — прибираємо
-  for (const f of fs.readdirSync(outP)) if (f.endsWith('.html') && !keepP.has(f)) fs.unlinkSync(path.join(outP, f));
+  // товари, яких більше немає в базі, і старі адреси (p/977.html, стара назва) — прибираємо;
+  // посилання на них ловить 404.html і веде на звичайну сторінку товару
+  tidyDir(outP, keepP);
 
   /* ---------- сторінки розділів ---------- */
   const katalog = fs.readFileSync(path.join(ROOT, 'katalog.html'), 'utf8');
@@ -213,7 +240,7 @@ async function main() {
     usedCats.push(c);
     const brands = [...new Set(list.map(p => p.brand).filter(Boolean))].slice(0, 5);
     const from = Math.min(...list.map(p => p.low));
-    const url = `${SITE}/c/${c.key}.html`;
+    const url = `${SITE}/c/${c.key}/`;
     const title = `${c.name} — оригінал з Європи${brands.length ? ': ' + brands.slice(0, 3).join(', ') : ''} | Just shop`;
     const desc = clip(`${c.name} в наявності: ${list.length} ${list.length === 1 ? 'позиція' : 'позицій'}`
       + (brands.length ? `, ${brands.join(', ')}` : '') + `, від ${money(from)}. Оригінал з Європи. Доставка Новою Поштою по Україні, самовивіз у Києві.`, 300);
@@ -231,18 +258,18 @@ async function main() {
     let html = head(katalog, { title, desc, url, image: list[0].photos[0], type: 'website', extra });
     html = swap(html, '<body data-page="katalog">', `<body data-page="katalog" data-cat="${esc(c.key)}">`, 'body');
     html = swap(html, '<h1 class="dsp h-lg">Каталог</h1>', `<h1 class="dsp h-lg">${esc(c.name)}</h1>`, 'h1');
-    const links = `<ul>${list.map(p => `<li><a href="p/${p.id}.html">${esc(p.label)}</a> — ${esc(p.low === p.high ? money(p.low) : 'від ' + money(p.low))}</li>`).join('')}</ul>`;
+    const links = `<ul>${list.map(p => `<li><a href="p/${p.dir}/">${esc(p.label)}</a> — ${esc(p.low === p.high ? money(p.low) : 'від ' + money(p.low))}</li>`).join('')}</ul>`;
     html = swap(html, '<div id="shop"></div>', `<div id="shop">${links}</div>`, '#shop');
-    const file = c.key + '.html';
-    keepC.add(file);
-    fs.writeFileSync(path.join(outC, file), html);
+    keepC.add(c.key);
+    fs.mkdirSync(path.join(outC, c.key), { recursive: true });
+    fs.writeFileSync(path.join(outC, c.key, 'index.html'), html);
   }
-  for (const f of fs.readdirSync(outC)) if (f.endsWith('.html') && !keepC.has(f)) fs.unlinkSync(path.join(outC, f));
+  tidyDir(outC, keepC);
 
   /* ---------- карта сайту ---------- */
   const urls = [
     [SITE + '/', '1.0'], [SITE + '/katalog.html', '0.9'], [SITE + '/dostavka.html', '0.5'], [SITE + '/kontakty.html', '0.5']
-  ].concat(usedCats.map(c => [`${SITE}/c/${c.key}.html`, '0.8']))
+  ].concat(usedCats.map(c => [`${SITE}/c/${c.key}/`, '0.8']))
     .concat(live.map(p => [p.url, '0.7']));
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + urls.map(([u, pr]) => `  <url><loc>${u}</loc><priority>${pr}</priority></url>`).join('\n')

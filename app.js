@@ -290,8 +290,27 @@
      товар — p/<номер>.html, розділ — c/<розділ>.html. Новий товар чи
      порожній розділ, для якого сторінку ще не зробили, ловить 404.html
      і веде на звичайну сторінку, тож посилання не ламається ніколи. */
-  const prodUrl = p => (p.itemId ? 'p/' + p.itemId + '.html' : 'tovar.html?id=' + encodeURIComponent(p.id));
-  const catUrl = id => 'c/' + encodeURIComponent(id) + '.html';
+  /* Адреса товару: номер + бренд і модель латиницею — p/1747-nike-dunk-low-gs-white-bordo/.
+     Українські слова («Кросівки чоловічі») пропускаємо, транслітеруємо лише коли латиниці
+     немає зовсім. ТАК САМО рахує slugOf у .github/seo/build.mjs — міняти лише разом. */
+  const SLUG_TR = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', ё: 'io', ы: 'y', э: 'e', ъ: '' };
+  const slugOf = (brand, name) => {
+    const words = (String(brand || '') + ' ' + String(name || '')).split(/[\s/]+/).filter(Boolean);
+    const lat = words.filter(w => /[a-z0-9]/i.test(w) && !/[а-яёіїєґ]/i.test(w));
+    const seen = new Set();
+    const list = (lat.length ? lat : words).filter(w => { const k = w.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+    let s = list.join('-').toLowerCase()
+      .replace(/[а-яёіїєґ]/g, ch => SLUG_TR[ch] || '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (s.length > 60) s = s.slice(0, 60).replace(/-[^-]*$/, '');
+    return s;
+  };
+  const prodUrl = p => {
+    if (!p.itemId) return 'tovar.html?id=' + encodeURIComponent(p.id);
+    const s = slugOf(p.brand, p.name);
+    return 'p/' + p.itemId + (s ? '-' + s : '') + '/';
+  };
+  const catUrl = id => 'c/' + encodeURIComponent(id) + '/';
 
   function card(p) {
     return `<article class="card">
@@ -1155,7 +1174,7 @@
       history.replaceState(null, '', u);
       // для Google: один розділ без інших фільтрів — його готова сторінка, інше — загальний каталог
       const justCat = st.cat.length === 1 && !st.q && !st.brand.length && !st.size.length && !st.min && !st.max && list.length;
-      setCanon(justCat ? SITE_URL + '/c/' + st.cat[0] + '.html' : SITE_URL + '/katalog.html');
+      setCanon(justCat ? SITE_URL + '/' + catUrl(st.cat[0]) : SITE_URL + '/katalog.html');
     }
 
     function resetAll() {
@@ -1257,7 +1276,7 @@
      ТОВАР
      =========================================================== */
   function product() {
-    // номер — з адреси (tovar.html?id=p977) або з готової сторінки товару (p/977.html)
+    // номер — з адреси (tovar.html?id=p977) або з готової сторінки товару (p/977-…/)
     const id = new URL(location.href).searchParams.get('id') || document.body.dataset.id;
     const p = byId(id) || GONE.filter(x => String(x.id) === String(id))[0];
     const root = $('#pdp');
@@ -1266,7 +1285,7 @@
       return;
     }
     document.title = (p.brand ? p.brand + ' ' : '') + p.name + ' — Just shop';
-    if (p.itemId) setCanon(SITE_URL + '/p/' + p.itemId + '.html');
+    if (p.itemId) setCanon(SITE_URL + '/' + prodUrl(p));
     // на готовій сторінці опис уже в файлі, і багатший (з розмірами) — не чіпаємо
     if (!document.body.dataset.id) setDesc((p.brand ? p.brand + ' ' : '') + p.name + '. Оригінал з Європи. Ціна ' + money(p.price) + '. Доставка Новою Поштою по Україні.');
     /* Розміри з кешу браузера можуть бути до 10 хвилин старі. Для

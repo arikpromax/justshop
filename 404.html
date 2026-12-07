@@ -7,20 +7,21 @@
 <meta name="robots" content="noindex">
 <title>Сторінку не знайдено — Just shop</title>
 <script>
-/* Гарні адреси товарів і розділів (p/977.html, c/vzuttia.html) — готові сторінки,
-   які робить .github/seo/build.mjs. Новий товар зʼявляється на сайті одразу, а
-   його сторінка — з найближчою генерацією; до того сюди потрапляє посилання на
-   неї — і ми ведемо на звичайну сторінку товару чи розділу. */
+/* Гарні адреси товарів і розділів (p/1747-nike-dunk-low/, c/vzuttia/) — готові
+   сторінки, які робить .github/seo/build.mjs. Сюди потрапляє посилання, якого
+   сторінки поки немає: новий товар (сторінка буде з найближчою генерацією),
+   стара адреса (p/977.html) чи стара назва моделі. Ведемо на звичайну сторінку
+   товару чи розділу — вона й покаже Google правильну адресу. */
 (function () {
   var path = location.pathname, m;
-  if ((m = path.match(/^\/p\/(\d+)(?:\.html)?\/?$/))) { location.replace('/tovar.html?id=p' + m[1]); return; }
-  if ((m = path.match(/^\/c\/([A-Za-z0-9_-]+)(?:\.html)?\/?$/))) { location.replace('/katalog.html?cat=' + m[1]); }
+  if ((m = path.match(/^\/p\/(\d+)(?:-[^\/]*)?(?:\.html|\/(?:index\.html)?)?$/))) { location.replace('/tovar.html?id=p' + m[1]); return; }
+  if ((m = path.match(/^\/c\/([A-Za-z0-9_-]+)(?:\.html|\/(?:index\.html)?)?$/))) { location.replace('/katalog.html?cat=' + m[1]); }
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500..900&family=Inter+Tight:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261207c">
+<link rel="stylesheet" href="style.css?v=20261207d">
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/favicon.png">
 </head>
@@ -42,9 +43,9 @@
 
 <footer id="ft"></footer>
 
-<script src="sprite.js?v=20261207c"></script>
-<script src="data.js?v=20261207c"></script>
-<script src="platform.js?v=20261207c"></script>
-<script src="app.js?v=20261207c"></script>
+<script src="sprite.js?v=20261207d"></script>
+<script src="data.js?v=20261207d"></script>
+<script src="platform.js?v=20261207d"></script>
+<script src="app.js?v=20261207d"></script>
 </body>
 </html>
