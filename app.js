@@ -286,12 +286,19 @@
     </div>`;
   }
 
+  /* Гарні адреси — готові сторінки для Google (.github/seo/build.mjs):
+     товар — p/<номер>.html, розділ — c/<розділ>.html. Новий товар чи
+     порожній розділ, для якого сторінку ще не зробили, ловить 404.html
+     і веде на звичайну сторінку, тож посилання не ламається ніколи. */
+  const prodUrl = p => (p.itemId ? 'p/' + p.itemId + '.html' : 'tovar.html?id=' + encodeURIComponent(p.id));
+  const catUrl = id => 'c/' + encodeURIComponent(id) + '.html';
+
   function card(p) {
     return `<article class="card">
-      <a href="tovar.html?id=${encodeURIComponent(p.id)}" aria-label="${esc(p.brand + ' ' + p.name)}">${plate(p, { sizes: true })}</a>
+      <a href="${prodUrl(p)}" aria-label="${esc(p.brand + ' ' + p.name)}">${plate(p, { sizes: true })}</a>
       <div class="card__b">
         ${p.brand ? `<span class="card__brand">${esc(p.brand)}</span>` : ''}
-        <h3 class="card__n"><a href="tovar.html?id=${encodeURIComponent(p.id)}">${esc(p.name)}</a></h3>
+        <h3 class="card__n"><a href="${prodUrl(p)}">${esc(p.name)}</a></h3>
         <p class="card__p">${p.from ? 'від ' + money(p.price) : p.old ? `<u>${money(p.price)}</u><s>${money(p.old)}</s>` : money(p.price)}</p>
       </div>
     </article>`;
@@ -390,7 +397,7 @@
               <a href="${esc(CFG.tg)}" target="_blank" rel="noopener" aria-label="Telegram">${icon('tg')}</a>
             </div>
           </div>
-          <div><h4>Каталог</h4><ul>${CATS.slice(0, 6).map(c => `<li><a href="katalog.html?cat=${c.id}">${esc(c.name)}</a></li>`).join('')}</ul></div>
+          <div><h4>Каталог</h4><ul>${CATS.slice(0, 6).map(c => `<li><a href="${catUrl(c.id)}">${esc(c.name)}</a></li>`).join('')}</ul></div>
           <div><h4>Покупцям</h4><ul>
             <li><a href="dostavka.html">Доставка й оплата</a></li>
             <li><a href="dostavka.html#povernennia">Обмін і повернення</a></li>
@@ -530,7 +537,7 @@
       const s = norm(inp.value);
       if (s.length < 2) {
         out.innerHTML = `<p class="srch__hint">Почніть вводити — покажемо, що є в наявності.</p>
-          <div class="srch__tags">${CATS.slice(0, 6).map(c => `<a href="katalog.html?cat=${c.id}">${esc(c.name)}</a>`).join('')}</div>`;
+          <div class="srch__tags">${CATS.slice(0, 6).map(c => `<a href="${catUrl(c.id)}">${esc(c.name)}</a>`).join('')}</div>`;
         return;
       }
       const list = SHOWN.filter(p => hit(p, s));
@@ -538,7 +545,7 @@
         out.innerHTML = `<p class="srch__hint">Нічого не знайшли. Напишіть нам <a href="${esc(CFG.tg)}" target="_blank" rel="noopener">у Telegram</a> — привеземо з Європи під запит.</p>`;
         return;
       }
-      out.innerHTML = list.slice(0, 6).map(p => `<a class="srow" href="tovar.html?id=${encodeURIComponent(p.id)}">
+      out.innerHTML = list.slice(0, 6).map(p => `<a class="srow" href="${prodUrl(p)}">
           ${plate(p, { meta: false, tag: false })}
           <span class="srow__b">${p.brand ? `<b>${esc(p.brand)}</b>` : ''}<span>${esc(p.name)}</span></span>
           <em>${p.from ? 'від ' : ''}${money(p.price)}</em>
@@ -867,7 +874,7 @@
     /* стрічка категорій */
     $('#rail').innerHTML = CATS.map(c => {
       const n = SHOWN.filter(p => p.cat === c.id).length;
-      return `<a href="katalog.html?cat=${c.id}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
+      return `<a href="${catUrl(c.id)}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
     }).join('');
 
     /* розпродаж окремою каруселлю */
@@ -1296,7 +1303,7 @@
         ${shots.length > 1 ? `<div class="shots" id="shots">${shots.map((u, i) => `<button type="button" class="shots__b${i ? '' : ' on'}" data-u="${esc(u)}" aria-label="Фото ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
       </div>
       <div>
-        <nav class="mono" style="color:var(--mut);margin-bottom:14px"><a href="katalog.html">Каталог</a> / <a href="katalog.html?cat=${p.cat}">${esc(catName(p.cat))}</a></nav>
+        <nav class="mono" style="color:var(--mut);margin-bottom:14px"><a href="katalog.html">Каталог</a> / <a href="${catUrl(p.cat)}">${esc(catName(p.cat))}</a></nav>
         <span class="pdp__brand">${p.brand ? esc(p.brand) + ' · ' : ''}${sku(p)}</span>
         <h1>${esc(p.name)}</h1>
         <p class="price" id="pdpPrice">${priceHtml(p, size)}</p>
@@ -2171,7 +2178,7 @@
           ${plate(p, { meta: false, tag: false })}
           <div class="line__b">
             <div class="line__t">
-              <div><h3><a href="tovar.html?id=${p.id}">${esc(p.brand)} ${esc(p.name)}</a></h3>
+              <div><h3><a href="${prodUrl(p)}">${esc(p.brand)} ${esc(p.name)}</a></h3>
                 <p class="line__m">Розмір ${esc(l.size)} · ${sku(p)}</p></div>
               <span class="line__p">${money(priceOf(p, l.size) * l.qty)}</span>
             </div>

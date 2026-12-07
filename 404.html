@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Сторінку не знайдено — Just shop</title>
+<script>
+/* Гарні адреси товарів і розділів (p/977.html, c/vzuttia.html) — готові сторінки,
+   які робить .github/seo/build.mjs. Новий товар зʼявляється на сайті одразу, а
+   його сторінка — з найближчою генерацією; до того сюди потрапляє посилання на
+   неї — і ми ведемо на звичайну сторінку товару чи розділу. */
+(function () {
+  var path = location.pathname, m;
+  if ((m = path.match(/^\/p\/(\d+)(?:\.html)?\/?$/))) { location.replace('/tovar.html?id=p' + m[1]); return; }
+  if ((m = path.match(/^\/c\/([A-Za-z0-9_-]+)(?:\.html)?\/?$/))) { location.replace('/katalog.html?cat=' + m[1]); }
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500..900&family=Inter+Tight:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261207c">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/favicon.png">
+</head>
+<body data-page="404">
+
+<div class="tick" id="tick"></div>
+<header id="hdr"></header>
+
+<main class="page">
+  <div class="wrap">
+    <div class="page__h">
+      <p class="mono" style="color:var(--mut)">Помилка 404</p>
+      <h1 class="dsp h-lg" style="margin-top:10px">Сторінку<br>не знайдено</h1>
+      <p class="lead" style="margin-top:16px;max-width:52ch">Можливо, посилання застаріло або річ уже поїхала до нового власника. Загляньте в каталог — або напишіть нам, знайдемо потрібну модель.</p>
+      <p style="margin-top:22px"><a class="btn" href="katalog.html">У каталог</a></p>
+    </div>
+  </div>
+</main>
+
+<footer id="ft"></footer>
+
+<script src="sprite.js?v=20261207c"></script>
+<script src="data.js?v=20261207c"></script>
+<script src="platform.js?v=20261207c"></script>
+<script src="app.js?v=20261207c"></script>
+</body>
+</html>
