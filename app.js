@@ -932,7 +932,9 @@
     const sortIn = url.searchParams.get('sort');
     const st = {
       q: url.searchParams.get('q') || '',
-      cat: param('cat'), brand: param('brand'), size: param('size'),
+      // розділ — з адреси, а на готовій сторінці розділу (c/vzuttia.html) — з неї самої
+      cat: url.searchParams.has('cat') ? param('cat') : (document.body.dataset.cat ? [document.body.dataset.cat] : []),
+      brand: param('brand'), size: param('size'),
       min: (url.searchParams.get('min') || '').replace(/\D/g, ''),
       max: (url.searchParams.get('max') || '').replace(/\D/g, ''),
       sort: ['asc', 'desc', 'sale'].indexOf(sortIn) > -1 ? sortIn : 'pop',
@@ -1127,7 +1129,16 @@
       const u = new URL(location.href);
       u.search = '';
       if (st.q) u.searchParams.set('q', st.q);
-      if (st.cat.length) u.searchParams.set('cat', st.cat.join(','));
+      /* На сторінці розділу її власний розділ в адресу не пишемо; а якщо
+         людина зняла його — пишемо порожній, інакше після «Оновити»
+         розділ повернувся б зі сторінки. */
+      const pageCat = document.body.dataset.cat || '';
+      const ownCat = pageCat && st.cat.length === 1 && st.cat[0] === pageCat;
+      if (st.cat.length && !ownCat) u.searchParams.set('cat', st.cat.join(','));
+      else if (!st.cat.length && pageCat) u.searchParams.set('cat', '');
+      // заголовок сторінки розділу — за тим, що справді показано
+      const h1 = pageCat && $('.page__h h1');
+      if (h1) h1.textContent = ownCat ? catName(pageCat) : 'Каталог';
       if (st.brand.length) u.searchParams.set('brand', st.brand.join(','));
       if (st.size.length) u.searchParams.set('size', st.size.join(','));
       if (st.min) u.searchParams.set('min', st.min);
@@ -1135,6 +1146,9 @@
       if (st.sort !== 'pop') u.searchParams.set('sort', st.sort);
       if (st.view === 'list') u.searchParams.set('view', 'list');
       history.replaceState(null, '', u);
+      // для Google: один розділ без інших фільтрів — його готова сторінка, інше — загальний каталог
+      const justCat = st.cat.length === 1 && !st.q && !st.brand.length && !st.size.length && !st.min && !st.max && list.length;
+      setCanon(justCat ? SITE_URL + '/c/' + st.cat[0] + '.html' : SITE_URL + '/katalog.html');
     }
 
     function resetAll() {
@@ -1217,11 +1231,27 @@
     apply();
   }
 
+  /* Основна адреса сторінки для Google (canonical) і опис. Готові сторінки
+     товарів і розділів (p/, c/ — їх робить .github/seo/build.mjs) мають
+     їх у файлі; звичайні tovar.html?id=… і katalog.html?… вказують на них,
+     щоб Google не бачив одну річ під кількома адресами. */
+  const SITE_URL = 'https://justshopp.com.ua';
+  function setCanon(href) {
+    let l = document.querySelector('link[rel=canonical]');
+    if (!l) { l = document.createElement('link'); l.rel = 'canonical'; document.head.appendChild(l); }
+    l.href = href;
+  }
+  function setDesc(text) {
+    const m = document.querySelector('meta[name=description]');
+    if (m && text) m.setAttribute('content', text);
+  }
+
   /* ===========================================================
      ТОВАР
      =========================================================== */
   function product() {
-    const id = new URL(location.href).searchParams.get('id');
+    // номер — з адреси (tovar.html?id=p977) або з готової сторінки товару (p/977.html)
+    const id = new URL(location.href).searchParams.get('id') || document.body.dataset.id;
     const p = byId(id) || GONE.filter(x => String(x.id) === String(id))[0];
     const root = $('#pdp');
     if (!p) {
@@ -1229,6 +1259,9 @@
       return;
     }
     document.title = (p.brand ? p.brand + ' ' : '') + p.name + ' — Just shop';
+    if (p.itemId) setCanon(SITE_URL + '/p/' + p.itemId + '.html');
+    // на готовій сторінці опис уже в файлі, і багатший (з розмірами) — не чіпаємо
+    if (!document.body.dataset.id) setDesc((p.brand ? p.brand + ' ' : '') + p.name + '. Оригінал з Європи. Ціна ' + money(p.price) + '. Доставка Новою Поштою по Україні.');
     /* Розміри з кешу браузера можуть бути до 10 хвилин старі. Для
        відкритого товару питаємо базу напряму — і якщо щось змінилось,
        перемальовуємо сторінку зі справжніми залишками. */
