@@ -306,7 +306,7 @@
     return s;
   };
   const prodUrl = p => {
-    if (!p.itemId) return 'tovar.html?id=' + encodeURIComponent(p.id);
+    if (!p.itemId) return 'tovar?id=' + encodeURIComponent(p.id);
     const s = slugOf(p.brand, p.name);
     return 'p/' + p.itemId + (s ? '-' + s : '') + '/';
   };
@@ -336,26 +336,26 @@
 
     const h = $('#hdr');
     if (h) {
-      const nav = [['katalog.html', 'Каталог'], ['dostavka.html', 'Доставка й оплата'], ['kontakty.html', 'Контакти']];
+      const nav = [['katalog', 'Каталог'], ['dostavka', 'Доставка й оплата'], ['kontakty', 'Контакти']];
       /* Меню на телефоні накриває екран від верху до низу, тож хрестик
          шапки лишається під ним — кладемо власний усередину панелі. */
       h.className = 'hdr' + (document.body.dataset.hdr === 'dark' ? ' hdr--dark' : '');
       h.innerHTML = `<div class="hdr__in">
-        <a class="logo" href="index.html">${CFG.logo
+        <a class="logo" href="/">${CFG.logo
           ? `<img src="${esc(CFG.logo)}" alt="${esc(CFG.brand)}" onerror="this.parentNode.innerHTML='Just<i></i>Shop'">`
           : 'Just<i></i>Shop'}</a>
-        <a class="trkbtn" href="posylka.html"${page === 'posylka' ? ' aria-current="page"' : ''}>${icon('box')}<span>Відстежити посилку</span></a>
+        <a class="trkbtn" href="posylka"${page === 'posylka' ? ' aria-current="page"' : ''}>${icon('box')}<span>Відстежити посилку</span></a>
         <div class="aud" role="group" aria-label="Розділ каталогу">
           ${AUD.map(([k, n]) => `<button type="button" data-aud="${k}" aria-pressed="${aud === k}">${n}</button>`).join('')}
         </div>
         <nav class="nav" id="nav">
           <button class="nav__x iconbtn" type="button" id="navX" aria-label="Закрити меню">${icon('close')}</button>
           ${nav.map(([u, n]) => `<a href="${u}"${page && u.indexOf(page) === 0 ? ' aria-current="page"' : ''}>${n}</a>`).join('')}
-          <a class="nav__trk" href="posylka.html">Відстежити посилку</a>
+          <a class="nav__trk" href="posylka">Відстежити посилку</a>
         </nav>
         <div class="hdr__act">
           <button class="iconbtn" data-search aria-label="Пошук по каталогу">${icon('search')}</button>
-          <a class="iconbtn cartbtn" href="koshyk.html" aria-label="Кошик">${icon('cart')}<b></b></a>
+          <a class="iconbtn cartbtn" href="koshyk" aria-label="Кошик">${icon('cart')}<b></b></a>
           <button class="iconbtn burger" id="burger" aria-label="Меню" aria-expanded="false">${icon('menu')}</button>
         </div>
       </div>`;
@@ -366,7 +366,7 @@
           /* З будь-якої сторінки перемикач веде в каталог свого розділу.
              Назад браузер поверне на ту саму річ, що була відкрита. */
           if (page === 'katalog') location.reload();
-          else location.href = 'katalog.html';
+          else location.href = 'katalog';
         }
       });
       $('#burger').addEventListener('click', e => {
@@ -418,10 +418,10 @@
           </div>
           <div><h4>Каталог</h4><ul>${CATS.slice(0, 6).map(c => `<li><a href="${catUrl(c.id)}">${esc(c.name)}</a></li>`).join('')}</ul></div>
           <div><h4>Покупцям</h4><ul>
-            <li><a href="dostavka.html">Доставка й оплата</a></li>
-            <li><a href="dostavka.html#povernennia">Обмін і повернення</a></li>
-            <li><a href="posylka.html">Відстежити посилку</a></li>
-            <li><a href="kontakty.html">Контакти</a></li>
+            <li><a href="dostavka">Доставка й оплата</a></li>
+            <li><a href="dostavka#povernennia">Обмін і повернення</a></li>
+            <li><a href="posylka">Відстежити посилку</a></li>
+            <li><a href="kontakty">Контакти</a></li>
           </ul></div>
           <div><h4>Служба підтримки</h4><ul class="ft__con">
             <li><a href="tel:+${esc(String(CFG.phone).replace(/\D/g, ''))}">${icon('phone')}<span>${esc(CFG.phone)}</span></a></li>
@@ -431,8 +431,8 @@
         </div>
         <div class="ft__legal">
           <nav class="ft__docs">
-            <a href="oferta.html">Публічна оферта</a>
-            <a href="polityka.html">Політика конфіденційності</a>
+            <a href="oferta">Публічна оферта</a>
+            <a href="polityka">Політика конфіденційності</a>
           </nav>
           <div class="ft__pay">
             <img src="img/pay/visa.svg" alt="Visa" width="40" height="24"><img src="img/pay/mastercard.svg" alt="Mastercard" width="40" height="24"><img src="img/pay/apple-pay.svg" alt="Apple Pay" width="40" height="24"><img src="img/pay/google-pay.svg" alt="Google Pay" width="40" height="24">
@@ -569,7 +569,7 @@
           <span class="srow__b">${p.brand ? `<b>${esc(p.brand)}</b>` : ''}<span>${esc(p.name)}</span></span>
           <em>${p.from ? 'від ' : ''}${money(p.price)}</em>
         </a>`).join('')
-        + `<a class="srch__all" href="katalog.html?q=${encodeURIComponent(inp.value.trim())}">Усі знахідки (${list.length}) ${icon('arrow')}</a>`;
+        + `<a class="srch__all" href="katalog?q=${encodeURIComponent(inp.value.trim())}">Усі знахідки (${list.length}) ${icon('arrow')}</a>`;
     };
 
     let t = 0;
@@ -577,7 +577,7 @@
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       const q = inp.value.trim();
-      if (q) location.href = 'katalog.html?q=' + encodeURIComponent(q);
+      if (q) location.href = 'katalog?q=' + encodeURIComponent(q);
     });
     setTimeout(() => inp.focus(), 50);
     draw();
@@ -858,7 +858,7 @@
     $('#wishGo').addEventListener('click', () => {
       const q = inp.value.trim();
       if (!q) { inp.focus(); return; }
-      location.href = 'katalog.html?q=' + encodeURIComponent(q);
+      location.href = 'katalog?q=' + encodeURIComponent(q);
     });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#wishGo').click(); } });
     /* Чіпи під полем — той самий список, що в адмінці «Що шукають».
@@ -940,7 +940,7 @@
      =========================================================== */
   /* ===========================================================
      КАТАЛОГ. Панель керування + фільтри у висувній шухляді.
-     Той самий блок монтується і на головній, і на katalog.html
+     Той самий блок монтується і на головній, і на katalog
      =========================================================== */
   /* Скільки карток каталогу вже намальовано. Каталог перемальовується, коли
      приїжджають свіжі дані, — і без цього скидався на першу порцію, а
@@ -1174,7 +1174,7 @@
       history.replaceState(null, '', u);
       // для Google: один розділ без інших фільтрів — його готова сторінка, інше — загальний каталог
       const justCat = st.cat.length === 1 && !st.q && !st.brand.length && !st.size.length && !st.min && !st.max && list.length;
-      setCanon(justCat ? SITE_URL + '/' + catUrl(st.cat[0]) : SITE_URL + '/katalog.html');
+      setCanon(justCat ? SITE_URL + '/' + catUrl(st.cat[0]) : SITE_URL + '/katalog');
     }
 
     function resetAll() {
@@ -1259,7 +1259,7 @@
 
   /* Основна адреса сторінки для Google (canonical) і опис. Готові сторінки
      товарів і розділів (p/, c/ — їх робить .github/seo/build.mjs) мають
-     їх у файлі; звичайні tovar.html?id=… і katalog.html?… вказують на них,
+     їх у файлі; звичайні tovar?id=… і katalog?… вказують на них,
      щоб Google не бачив одну річ під кількома адресами. */
   const SITE_URL = 'https://justshopp.com.ua';
   function setCanon(href) {
@@ -1276,12 +1276,12 @@
      ТОВАР
      =========================================================== */
   function product() {
-    // номер — з адреси (tovar.html?id=p977) або з готової сторінки товару (p/977-…/)
+    // номер — з адреси (tovar?id=p977) або з готової сторінки товару (p/977-…/)
     const id = new URL(location.href).searchParams.get('id') || document.body.dataset.id;
     const p = byId(id) || GONE.filter(x => String(x.id) === String(id))[0];
     const root = $('#pdp');
     if (!p) {
-      root.innerHTML = `<div class="empty"><p class="dsp h-md">Такої позиції немає</p><p>Можливо, вона вже поїхала до власника. Подивіться каталог або замовте пошук.</p><a class="btn" href="katalog.html">У каталог ${icon('arrow')}</a></div>`;
+      root.innerHTML = `<div class="empty"><p class="dsp h-md">Такої позиції немає</p><p>Можливо, вона вже поїхала до власника. Подивіться каталог або замовте пошук.</p><a class="btn" href="katalog">У каталог ${icon('arrow')}</a></div>`;
       return;
     }
     document.title = (p.brand ? p.brand + ' ' : '') + p.name + ' — Just shop';
@@ -1322,7 +1322,7 @@
         ${shots.length > 1 ? `<div class="shots" id="shots">${shots.map((u, i) => `<button type="button" class="shots__b${i ? '' : ' on'}" data-u="${esc(u)}" aria-label="Фото ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
       </div>
       <div>
-        <nav class="mono" style="color:var(--mut);margin-bottom:14px"><a href="katalog.html">Каталог</a> / <a href="${catUrl(p.cat)}">${esc(catName(p.cat))}</a></nav>
+        <nav class="mono" style="color:var(--mut);margin-bottom:14px"><a href="katalog">Каталог</a> / <a href="${catUrl(p.cat)}">${esc(catName(p.cat))}</a></nav>
         <span class="pdp__brand">${p.brand ? esc(p.brand) + ' · ' : ''}${sku(p)}</span>
         <h1>${esc(p.name)}</h1>
         <p class="price" id="pdpPrice">${priceHtml(p, size)}</p>
@@ -1907,7 +1907,7 @@
       <p class="done__code">Номер ${esc(ref)}</p>
       <div class="done__cta">
         ${broken ? `<button type="button" class="btn" id="payAgain">Спробувати ще раз ${icon('arrow')}</button>`
-          : `<a class="btn" href="katalog.html">Повернутися в каталог ${icon('arrow')}</a>`}
+          : `<a class="btn" href="katalog">Повернутися в каталог ${icon('arrow')}</a>`}
       </div>
     </div>`;
     const again = $('#payAgain');
@@ -1997,7 +1997,7 @@
   function readForm() { try { return JSON.parse(sessionStorage.getItem(FORM_KEY) || 'null') || {}; } catch (e) { return {}; } }
   function keepForm(f) { try { sessionStorage.setItem(FORM_KEY, JSON.stringify(f)); } catch (e) {} }
 
-  // Повернення з банку: koshyk.html?paid=<номер>&o=<id>. Відповідь банку
+  // Повернення з банку: koshyk?paid=<номер>&o=<id>. Відповідь банку
   // доходить до нас за кілька секунд, тому питаємо кілька разів.
   function payReturn() {
     const q = new URL(location.href).searchParams;
@@ -2220,7 +2220,7 @@
         wrap.innerHTML = `<div class="empty">
           <p class="dsp h-md">Кошик порожній</p>
           <p>Оберіть щось у каталозі — усе, що є в наявності, їде Новою Поштою наступного дня.</p>
-          <div class="done__cta"><a class="btn" href="katalog.html">У каталог ${icon('arrow')}</a></div></div>`;
+          <div class="done__cta"><a class="btn" href="katalog">У каталог ${icon('arrow')}</a></div></div>`;
         return;
       }
       wrap.innerHTML = `
@@ -2261,7 +2261,7 @@
           </div>
           <label class="agree" id="agreeBox">
             <input type="checkbox" id="fAgree"${form.agree ? ' checked' : ''}>
-            <span>Погоджуюсь з умовами <a href="oferta.html" target="_blank">публічної оферти</a> та <a href="polityka.html" target="_blank">політикою конфіденційності</a></span>
+            <span>Погоджуюсь з умовами <a href="oferta" target="_blank">публічної оферти</a> та <a href="polityka" target="_blank">політикою конфіденційності</a></span>
           </label>
           <button class="btn" type="submit" form="ord">Оформити замовлення ${icon('arrow')}</button>
         </div>`;
@@ -2696,7 +2696,7 @@
         <p class="lead" style="max-width:46ch;margin:0 auto">Замовлення вже в нас. Незабаром звʼяжемося з вами за номером ${esc($('#fTel').value.trim())}, щоб підтвердити наявність і відправку.</p>
         <p class="done__code">Номер ${no}</p>
         <div class="done__cta">
-          <a class="btn" href="katalog.html">Повернутися в каталог ${icon('arrow')}</a>
+          <a class="btn" href="katalog">Повернутися в каталог ${icon('arrow')}</a>
         </div>` : `
         <p class="lead" style="max-width:46ch;margin:0 auto">Текст замовлення вже у вашому буфері обміну. Надішліть його нам у Telegram або Instagram — підтвердимо наявність і надішлемо реквізити.</p>
         <p class="done__code">Номер ${no}</p>

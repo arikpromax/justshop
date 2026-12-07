@@ -188,7 +188,7 @@ async function main() {
             returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility'
           }
     });
-    const crumbs = [['Головна', SITE + '/'], ['Каталог', SITE + '/katalog.html']]
+    const crumbs = [['Головна', SITE + '/'], ['Каталог', SITE + '/katalog']]
       .concat(p.cat ? [[catName(p.cat), `${SITE}/c/${p.cat}/`]] : []).concat([[p.label, p.url]]);
     const extra = [
       `<meta property="product:price:amount" content="${p.low}">`,
@@ -210,7 +210,7 @@ async function main() {
     html = swap(html, '<body data-page="tovar">', `<body data-page="tovar" data-id="p${p.id}">`, 'body');
     // текстова версія для пошуковиків; скрипт замінює її живою сторінкою товару
     const text = `
-      <nav class="mono"><a href="katalog.html">Каталог</a>${p.cat ? ` / <a href="c/${esc(p.cat)}/">${esc(catName(p.cat))}</a>` : ''}</nav>
+      <nav class="mono"><a href="katalog">Каталог</a>${p.cat ? ` / <a href="c/${esc(p.cat)}/">${esc(catName(p.cat))}</a>` : ''}</nav>
       <h1>${esc(p.label)}</h1>
       ${p.photos[0] ? `<img src="${esc(p.photos[0])}" alt="${esc(p.label)}" width="600" height="600">` : ''}
       <p>${p.inStock ? 'Ціна' : 'Була ціна'}: ${esc(price)}${p.inStock ? '' : ' — зараз немає в наявності'}</p>
@@ -247,7 +247,7 @@ async function main() {
     const extra = [
       ld({
         '@context': 'https://schema.org', '@type': 'BreadcrumbList',
-        itemListElement: [['Головна', SITE + '/'], ['Каталог', SITE + '/katalog.html'], [c.name, url]]
+        itemListElement: [['Головна', SITE + '/'], ['Каталог', SITE + '/katalog'], [c.name, url]]
           .map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: u }))
       }),
       ld({
@@ -268,7 +268,7 @@ async function main() {
 
   /* ---------- карта сайту ---------- */
   const urls = [
-    [SITE + '/', '1.0'], [SITE + '/katalog.html', '0.9'], [SITE + '/dostavka.html', '0.5'], [SITE + '/kontakty.html', '0.5']
+    [SITE + '/', '1.0'], [SITE + '/katalog', '0.9'], [SITE + '/dostavka', '0.5'], [SITE + '/kontakty', '0.5']
   ].concat(usedCats.map(c => [`${SITE}/c/${c.key}/`, '0.8']))
     .concat(live.map(p => [p.url, '0.7']));
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
