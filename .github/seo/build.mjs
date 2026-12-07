@@ -148,7 +148,19 @@ async function main() {
       url: p.url,
       availability: 'https://schema.org/' + (p.inStock ? 'InStock' : 'OutOfStock'),
       itemCondition: 'https://schema.org/NewCondition',
-      seller: { '@type': 'Organization', name: 'Just shop' }
+      seller: { '@type': 'Organization', name: 'Just shop' },
+      /* Умови повернення — як у блоці «Обмін і повернення» на сайті: 14 днів,
+         поштою, доставку повернення оплачує покупець; шкарпетки й білизна
+         обміну не підлягають. Міняються там — міняти й тут. */
+      hasMerchantReturnPolicy: p.cat === 'shkarpetky'
+        ? { '@type': 'MerchantReturnPolicy', applicableCountry: 'UA', returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' }
+        : {
+            '@type': 'MerchantReturnPolicy', applicableCountry: 'UA',
+            returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+            merchantReturnDays: 14,
+            returnMethod: 'https://schema.org/ReturnByMail',
+            returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility'
+          }
     });
     const crumbs = [['Головна', SITE + '/'], ['Каталог', SITE + '/katalog.html']]
       .concat(p.cat ? [[catName(p.cat), `${SITE}/c/${p.cat}.html`]] : []).concat([[p.label, p.url]]);
