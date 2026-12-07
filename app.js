@@ -916,15 +916,27 @@
      КАТАЛОГ. Панель керування + фільтри у висувній шухляді.
      Той самий блок монтується і на головній, і на katalog.html
      =========================================================== */
+  /* Скільки карток каталогу вже намальовано. Каталог перемальовується, коли
+     приїжджають свіжі дані, — і без цього скидався на першу порцію, а
+     людина, що вже гортала, падала в підвал сторінки. */
+  let catShown = 0;
+
   function shop(sel) {
     const root = $(sel);
     if (!root) return;
 
+    /* Усі фільтри — в адресі сторінки: після «Оновити» чи «Назад» лишаються
+       ті самі, і посиланням можна поділитися вже з фільтрами. */
     const url = new URL(location.href);
+    const param = k => (url.searchParams.get(k) || '').split(',').filter(Boolean);
+    const sortIn = url.searchParams.get('sort');
     const st = {
       q: url.searchParams.get('q') || '',
-      cat: (url.searchParams.get('cat') || '').split(',').filter(Boolean),
-      brand: [], size: [], min: '', max: '', sort: 'pop', view: 'grid'
+      cat: param('cat'), brand: param('brand'), size: param('size'),
+      min: (url.searchParams.get('min') || '').replace(/\D/g, ''),
+      max: (url.searchParams.get('max') || '').replace(/\D/g, ''),
+      sort: ['asc', 'desc', 'sale'].indexOf(sortIn) > -1 ? sortIn : 'pop',
+      view: url.searchParams.get('view') === 'list' ? 'list' : 'grid'
     };
     const BRANDS = Array.from(new Set(SHOWN.map(p => p.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'uk'));
     /* Взуттєві 44 упереміш з одяговими L читаються як каша, тому розміри
@@ -934,7 +946,7 @@
       const list = SIZES.filter(s => szGroup(s) === gi);
       if (!list.length) return '';
       return `<div class="szgrp"><h4>${esc(label)}</h4><div class="szpick">`
-        + list.map(s => `<button type="button" data-sz="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('')
+        + list.map(s => `<button type="button" data-sz="${esc(s)}" aria-pressed="${st.size.includes(s)}">${esc(s)}</button>`).join('')
         + '</div></div>';
     }).join('');
 
@@ -979,13 +991,13 @@
               ${CATS.map(c => `<label><input type="checkbox" data-k="cat" value="${c.id}"${st.cat.includes(c.id) ? ' checked' : ''}>${esc(c.name)}<i>${SHOWN.filter(p => p.cat === c.id).length}</i></label>`).join('')}</div>
             </div>
             <div class="flt__g"><h3>Бренд</h3><div class="fltlist">
-              ${BRANDS.map(b => `<label><input type="checkbox" data-k="brand" value="${esc(b)}">${esc(b)}<i>${SHOWN.filter(p => p.brand === b).length}</i></label>`).join('')}</div>
+              ${BRANDS.map(b => `<label><input type="checkbox" data-k="brand" value="${esc(b)}"${st.brand.includes(b) ? ' checked' : ''}>${esc(b)}<i>${SHOWN.filter(p => p.brand === b).length}</i></label>`).join('')}</div>
             </div>
             <div class="flt__g"><h3>Розмір</h3>
               ${szBlocks}
             </div>
             <div class="flt__g"><h3>Ціна, грн</h3>
-              <div class="prng"><input id="pMin" inputmode="numeric" placeholder="від"><span>—</span><input id="pMax" inputmode="numeric" placeholder="до"></div>
+              <div class="prng"><input id="pMin" inputmode="numeric" placeholder="від" value="${st.min}"><span>—</span><input id="pMax" inputmode="numeric" placeholder="до" value="${st.max}"></div>
             </div>
           </div>
           <div class="drw__foot">
@@ -997,6 +1009,11 @@
 
     const q = $('#catQ');
     q.value = st.q;
+    $('#sort').value = st.sort;
+    if (st.view === 'list') {
+      $('#viewToggle').innerHTML = icon('grid');
+      $('#viewToggle').setAttribute('aria-label', 'Показати сіткою');
+    }
 
     /* ---- шухляда ---- */
     const drw = $('#drw');
@@ -1021,16 +1038,33 @@
     let found = [];
     let shown = 0;
 
-    function draw(reset) {
+    // count — скільки намалювати за раз (після перемальовки — стільки, скільки вже було)
+    function draw(reset, count) {
       const g = $('#grid'), more = $('#more');
       if (reset) { g.innerHTML = ''; shown = 0; }
-      const next = found.slice(shown, shown + STEP);
+      const next = found.slice(shown, shown + (count || STEP));
       if (next.length) g.insertAdjacentHTML('beforeend', next.map(card).join(''));
       shown += next.length;
+      catShown = shown;
       more.hidden = shown >= found.length;
     }
+    // для повернення на місце після «Оновити»: домалювати ще порцію, якщо є що
+    window.JS_MORE = () => {
+      const more = $('#more');
+      if (!more || more.hidden) return false;
+      draw(false);
+      return true;
+    };
 
-    function apply() {
+    // після зміни фільтрів — на початок списку (під шапку, де рядок з фільтрами)
+    const toTop = () => {
+      const hdr = $('#hdr');
+      const y = root.getBoundingClientRect().top + scrollY - (hdr ? hdr.offsetHeight : 0);
+      if (scrollY > y + 4) scrollTo({ top: Math.max(0, y), behavior: drw.classList.contains('on') ? 'auto' : 'smooth' });
+    };
+
+    // user — людина сама щось змінила: показуємо з першої порції й підіймаємо до списку
+    function apply(user) {
       let list = SHOWN.slice();
       const s = norm(st.q);
       if (s) list = list.filter(p => hit(p, s));
@@ -1069,7 +1103,8 @@
         if (again) again.hidden = !fail;
       }
       found = list;
-      draw(true);
+      draw(true, user ? STEP : Math.max(STEP, catShown));
+      if (user) toTop();
 
       const word = list.length === 1 ? 'позиція'
         : list.length % 10 > 1 && list.length % 10 < 5 && (list.length < 10 || list.length > 20) ? 'позиції' : 'позицій';
@@ -1093,6 +1128,12 @@
       u.search = '';
       if (st.q) u.searchParams.set('q', st.q);
       if (st.cat.length) u.searchParams.set('cat', st.cat.join(','));
+      if (st.brand.length) u.searchParams.set('brand', st.brand.join(','));
+      if (st.size.length) u.searchParams.set('size', st.size.join(','));
+      if (st.min) u.searchParams.set('min', st.min);
+      if (st.max) u.searchParams.set('max', st.max);
+      if (st.sort !== 'pop') u.searchParams.set('sort', st.sort);
+      if (st.view === 'list') u.searchParams.set('view', 'list');
       history.replaceState(null, '', u);
     }
 
@@ -1101,7 +1142,7 @@
       $$('#flt input[type=checkbox]').forEach(i => { i.checked = false; });
       $$('#flt [data-sz]').forEach(i => i.setAttribute('aria-pressed', 'false'));
       $('#pMin').value = ''; $('#pMax').value = ''; q.value = '';
-      apply();
+      apply(true);
     }
 
     $('#flt').addEventListener('change', e => {
@@ -1109,7 +1150,7 @@
       if (!k) return;
       const v = e.target.value;
       st[k] = e.target.checked ? st[k].concat(v) : st[k].filter(x => x !== v);
-      apply();
+      apply(true);
     });
     $('#flt').addEventListener('click', e => {
       const b = e.target.closest('[data-sz]');
@@ -1117,13 +1158,13 @@
       const v = b.dataset.sz, on = b.getAttribute('aria-pressed') !== 'true';
       b.setAttribute('aria-pressed', String(on));
       st.size = on ? st.size.concat(v) : st.size.filter(x => x !== v);
-      apply();
+      apply(true);
     });
     let pt = 0;
     $('#flt').addEventListener('input', e => {
       if (e.target.id !== 'pMin' && e.target.id !== 'pMax') return;
       clearTimeout(pt);
-      pt = setTimeout(() => { st.min = $('#pMin').value.replace(/\D/g, ''); st.max = $('#pMax').value.replace(/\D/g, ''); apply(); }, 320);
+      pt = setTimeout(() => { st.min = $('#pMin').value.replace(/\D/g, ''); st.max = $('#pMax').value.replace(/\D/g, ''); apply(true); }, 320);
     });
     $('#act').addEventListener('click', e => {
       const b = e.target.closest('[data-drop]');
@@ -1139,18 +1180,18 @@
         if (g === 'size') $$('#flt [data-sz]').forEach(i => { if (i.dataset.sz === v) i.setAttribute('aria-pressed', 'false'); });
         else $$('#flt input[data-k=' + g + ']').forEach(i => { if (i.value === v) i.checked = false; });
       }
-      apply();
+      apply(true);
     });
     let qt = 0;
-    q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { st.q = q.value; apply(); }, 260); });
-    $('#sort').addEventListener('change', e => { st.sort = e.target.value; apply(); });
+    q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { st.q = q.value; apply(true); }, 260); });
+    $('#sort').addEventListener('change', e => { st.sort = e.target.value; apply(true); });
     // один перемикач: натиснув — список, натиснув ще раз — назад у сітку
     $('#viewToggle').addEventListener('click', e => {
       st.view = st.view === 'grid' ? 'list' : 'grid';
       const inList = st.view === 'list';
       e.currentTarget.innerHTML = icon(inList ? 'grid' : 'rows');
       e.currentTarget.setAttribute('aria-label', inList ? 'Показати сіткою' : 'Показати списком');
-      apply();
+      apply(true);
     });
     $('#moreBtn').addEventListener('click', () => draw(false));
     /* Довантаження на ходу. Основний шлях — спостерігач за низом списку;
@@ -2699,6 +2740,42 @@
     if (PRODUCTS.length) cart = cart.filter(l => cartItem(l.id));
   }
 
+  /* ---------- місце на сторінці після «Оновити» й «Назад» ----------
+     Браузер сам вертає прокрутку, але робить це, поки сторінка ще коротка
+     (товари малює скрипт, каталог — порціями), і людина опинялась у
+     підвалі. Тож тримаємо місце самі: запамʼятовуємо, де людина була,
+     і після «Оновити» чи «Назад» вертаємо туди, щойно сторінка
+     домалювалась (каталог за потреби довантажує порції — JS_MORE).
+     Новий перехід за посиланням відкривається, як завжди, згори. */
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+  const scrollKey = () => 'js_scroll:' + location.pathname + location.search;
+  const keepScroll = () => { try { sessionStorage.setItem(scrollKey(), String(Math.round(scrollY))); } catch (e) {} };
+  let scrollT = 0;
+  addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(keepScroll, 150); }, { passive: true });
+  addEventListener('pagehide', keepScroll);
+  const navType = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type : ''; } catch (e) { return ''; } })();
+  let restoreY = -1, restoreUntil = 0, restoring = false;
+  if (navType === 'reload' || navType === 'back_forward') {
+    let y = 0;
+    try { y = Number(sessionStorage.getItem(scrollKey())) || 0; } catch (e) {}
+    if (y > 0) { restoreY = y; restoreUntil = Date.now() + 6000; }
+  }
+  // людина сама почала гортати чи клацати — більше не втручаємось
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => addEventListener(ev, () => { restoreY = -1; }, { passive: true, once: true }));
+  function restoreScroll() {
+    if (restoring) return;
+    restoring = true;
+    const step = () => {
+      if (restoreY < 0 || Date.now() > restoreUntil) { restoreY = -1; restoring = false; return; }
+      const maxY = document.documentElement.scrollHeight - innerHeight;
+      if (maxY >= restoreY - 2) { scrollTo(0, restoreY); restoreY = -1; restoring = false; return; }
+      // сторінка ще коротша, ніж треба: каталог домальовує наступну порцію
+      if (window.JS_MORE && window.JS_MORE()) requestAnimationFrame(step);
+      else setTimeout(step, 120);
+    };
+    step();
+  }
+
   function boot() {
     /* Спершу знімаємо таймери й слухачі від минулого малювання, і лише
        потім вішаємо нові. Навпаки не можна: chrome() чіпляє клік по
@@ -2735,6 +2812,7 @@
        ставити це питання перед оплатою означає заважати купити. */
     const browse = page === 'index' || page === 'katalog';
     if (!aud && browse) askAud(draw); else draw();
+    restoreScroll();
   }
 
   document.addEventListener('DOMContentLoaded', () => {
