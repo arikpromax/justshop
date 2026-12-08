@@ -111,6 +111,14 @@
     })));
 
     /* товари */
+    /* Фото з каталогу Nike бот кладе як PNG 1280×1280 — 1–6 МБ кожне, і каталог
+       на телефоні вантажився б десятками мегабайтів. Той самий кадр сервер Nike
+       віддає в легкому форматі (AVIF/WebP, ~25 КБ), якщо додати в адресу
+       f_auto,q_auto:eco — він сам обирає формат під браузер. Для прев'ю в Telegram
+       і для Google (.github/seo/build.mjs) лишається оригінал. */
+    const lightImg = u => (/^https:\/\/static\.nike\.com\/a\/images\/t_[^/]+\//.test(u) && u.indexOf('f_auto') < 0
+      ? u.replace(/^(https:\/\/static\.nike\.com\/a\/images\/t_[^/]+\/)/, '$1f_auto,q_auto:eco/')
+      : u);
     swap(PRODUCTS, (by.products || []).map(r => {
       const x = r.extra || {};
       const sizes = String(x.sizes || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -127,9 +135,9 @@
         tone: '#8e9196',
         gender: String(x.gender || '').trim(),   // m — чоловіче, w — жіноче, порожньо — обом
         tag: x.tag || '',
-        img: r.image_url || '',
+        img: lightImg(r.image_url || ''),
         // «Ще фото» з картки товару: другий ракурс, деталь, бірка
-        pics: Array.isArray(x.photos) ? x.photos.filter(Boolean) : [],
+        pics: Array.isArray(x.photos) ? x.photos.filter(Boolean).map(lightImg) : [],
         stock: x.stock !== false && x.stock !== 'false',
         weight: Number(String(x.weight || '').replace(',', '.')) || 0,
         sku: String(x.sku || '').trim(),
