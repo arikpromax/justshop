@@ -1280,6 +1280,16 @@
     const id = new URL(location.href).searchParams.get('id') || document.body.dataset.id;
     const p = byId(id) || GONE.filter(x => String(x.id) === String(id))[0];
     const root = $('#pdp');
+    /* «Назад до каталогу»: прийшли сюди зі списку цього ж сайту — повертаємо туди
+       ж, як браузерний «Назад» (те саме місце й ті самі фільтри); прийшли з Google
+       чи Instagram — просто відкриваємо каталог. */
+    const back = $('#pdpBack');
+    if (back) {
+      const fromHome = refPath === '/' || refPath === '/index.html';
+      const fromList = isListPath(refPath) || fromHome;
+      $('span', back).textContent = fromHome ? 'Назад' : 'Назад до каталогу';
+      back.onclick = e => { if (fromList && history.length > 1) { e.preventDefault(); history.back(); } };
+    }
     if (!p) {
       root.innerHTML = `<div class="empty"><p class="dsp h-md">Такої позиції немає</p><p>Можливо, вона вже поїхала до власника. Подивіться каталог або замовте пошук.</p><a class="btn" href="katalog">У каталог ${icon('arrow')}</a></div>`;
       return;
@@ -2805,18 +2815,29 @@
      підвалі. Тож тримаємо місце самі: запамʼятовуємо, де людина була,
      і після «Оновити» чи «Назад» вертаємо туди, щойно сторінка
      домалювалась (каталог за потреби довантажує порції — JS_MORE).
-     Новий перехід за посиланням відкривається, як завжди, згори. */
+     Так само — коли з товару повертаються в той самий каталог чи розділ
+     посиланням («Каталог» у меню, розділ у «хлібних крихтах»): людина
+     хоче туди, де гортала, а не на початок (Віталій, 08.12.2026).
+     Інший новий перехід за посиланням відкривається, як завжди, згори. */
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
   const scrollKey = () => 'js_scroll:' + location.pathname + location.search;
-  const keepScroll = () => { try { sessionStorage.setItem(scrollKey(), String(Math.round(scrollY))); } catch (e) {} };
+  // місце й коли його запамʼятали: «y|час»
+  const keepScroll = () => { try { sessionStorage.setItem(scrollKey(), Math.round(scrollY) + '|' + Date.now()); } catch (e) {} };
   let scrollT = 0;
   addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(keepScroll, 150); }, { passive: true });
   addEventListener('pagehide', keepScroll);
   const navType = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type : ''; } catch (e) { return ''; } })();
+  // звідки прийшли (лише з цього ж сайту) і які сторінки — списки, а які — товар
+  const refPath = (() => { try { const r = new URL(document.referrer); return r.origin === location.origin ? r.pathname : ''; } catch (e) { return ''; } })();
+  const isListPath = p => /^\/(katalog(\.html)?|c\/[^/]+\/?(index\.html)?)$/.test(p);
+  const isProductPath = p => /^\/(p\/|tovar)/.test(p);
+  const backToList = navType === 'navigate' && isProductPath(refPath) && isListPath(location.pathname);
   let restoreY = -1, restoreUntil = 0, restoring = false;
-  if (navType === 'reload' || navType === 'back_forward') {
-    let y = 0;
-    try { y = Number(sessionStorage.getItem(scrollKey())) || 0; } catch (e) {}
+  if (navType === 'reload' || navType === 'back_forward' || backToList) {
+    let y = 0, t = 0;
+    try { [y, t] = (sessionStorage.getItem(scrollKey()) || '').split('|').map(Number); } catch (e) {}
+    // посиланням — лише якщо гортали тут нещодавно (за годину), інакше як новий вхід — згори
+    if (backToList && !(Date.now() - (t || 0) < 3600e3)) y = 0;
     if (y > 0) { restoreY = y; restoreUntil = Date.now() + 6000; }
   }
   // людина сама почала гортати чи клацати — більше не втручаємось

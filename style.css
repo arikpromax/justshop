@@ -314,6 +314,10 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
    половину сторінки — між ним і текстом зяяла порожнеча. Тепер текст
    стоїть одразу за фото, а рядки опису не розтягуються задовго. */
 .pdp{display:grid;grid-template-columns:min(calc(100dvh - 250px),54%) minmax(0,1fr);gap:clamp(24px,4vw,70px);align-items:start}
+/* «← Назад до каталогу» над товаром: повертає туди ж, звідки прийшли */
+.pdp__back{display:inline-flex;align-items:center;gap:8px;margin:0 0 18px;padding:6px 0;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);transition:color .15s}
+.pdp__back:hover{color:var(--ink)}
+.pdp__back .ic{width:16px;height:16px;transform:scaleX(-1)}
 .pdp>div:last-child{max-width:640px}
 .pdp__media{position:sticky;top:88px}
 /* Фото не має займати весь екран: інакше ряд мініатюр лишається за
