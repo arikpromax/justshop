@@ -318,6 +318,26 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .pdp__back{display:inline-flex;align-items:center;gap:8px;margin:0 0 18px;padding:6px 0;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);transition:color .15s}
 .pdp__back:hover{color:var(--ink)}
 .pdp__back .ic{width:16px;height:16px;transform:scaleX(-1)}
+
+/* Кнопка «Підтримка» справа внизу й її меню: Telegram, Instagram, дзвінок.
+   Під меню, шухлядою фільтрів і вікнами (z-index 50 < 55). */
+.sup{position:fixed;right:clamp(12px,2vw,24px);bottom:clamp(12px,2vw,24px);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:10px;transition:opacity .2s}
+.sup--away{opacity:0;pointer-events:none}
+.sup__btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 18px;background:var(--ink);color:#fff;border:1px solid var(--ink);font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 8px 24px rgba(0,0,0,.18);cursor:pointer;transition:background .15s,border-color .15s}
+.sup__btn:hover,.sup.on .sup__btn{background:var(--acc);border-color:var(--acc)}
+.sup__btn .ic{width:20px;height:20px}
+.sup__box{display:none;width:min(280px,calc(100vw - 24px));background:var(--paper);border:1px solid var(--ink);box-shadow:0 12px 32px rgba(0,0,0,.16);padding:16px 16px 6px}
+.sup.on .sup__box{display:block;animation:supin .18s var(--ease)}
+@keyframes supin{from{transform:translateY(8px);opacity:0}}
+.sup__h{margin:0 0 2px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.sup__t{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.sup__a{display:flex;align-items:center;gap:12px;padding:13px 2px;border-top:1px solid var(--line);font-size:15px;color:var(--ink);transition:color .15s}
+.sup__a:hover{color:var(--acc)}
+.sup__a .ic{width:20px;height:20px;flex:none}
+@media (max-width:640px){
+  .sup__btn{width:52px;padding:0;justify-content:center}
+  .sup__btn span{display:none}
+}
 .pdp>div:last-child{max-width:640px}
 .pdp__media{position:sticky;top:88px}
 /* Фото не має займати весь екран: інакше ряд мініатюр лишається за

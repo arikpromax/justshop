@@ -12,6 +12,8 @@ const CFG = {
   logoLight: 'img/logo-light.svg',
   claim: 'Оригінальні речі з Європи',
   tg: 'https://t.me/+Slwgs7ppLQI4N2Uy',
+  // кнопка «Підтримка» справа внизу — особисті повідомлення в Telegram (в адмінці: support_tg)
+  supportTg: 'https://t.me/vitaliijust_shop',
   tgUser: '',                       // @нік для замовлень у Telegram, напр. 'just_shop_manager'
   ig: 'https://www.instagram.com/just_shop____',
   tiktok: 'https://www.tiktok.com/@just_shop____',

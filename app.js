@@ -445,6 +445,7 @@
       </div>`;
     }
 
+    support();
     paintCount();
     watch(document, 'click', e => {
       const s = e.target.closest('[data-search]');
@@ -452,6 +453,62 @@
       const z = e.target.closest('[data-sizes]');
       if (z) { e.preventDefault(); openSizes(z.dataset.sizes, z.dataset.sex, z.dataset.brand); }
     });
+  }
+
+  /* ---------- кнопка «Підтримка» справа внизу (прохання Віталія, 08.12.2026) ----------
+     На кожній сторінці: натиснув — маленьке меню, звідки одразу пишеш магазину:
+     Telegram (особисті повідомлення), Instagram (Direct), дзвінок. Контакти — з
+     адмінки («Контакти й підвал»): Telegram підтримки, Instagram, телефон.
+     Головні кнопки («Додати в кошик», «Оформити») вона не закриває: щойно така
+     кнопка опиняється під нею, «Підтримка» на цей час ховається. */
+  const tgLink = v => {
+    const s = String(v || '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) return s;
+    return 'https://t.me/' + s.replace(/^@/, '').replace(/^t\.me\//i, '');
+  };
+  // Instagram: одразу в Direct (ig.me/m/…), а не на профіль
+  const igDirect = v => {
+    const m = String(v || '').match(/instagram\.com\/([A-Za-z0-9._]+)/i);
+    return m ? 'https://ig.me/m/' + m[1] : String(v || '');
+  };
+  function support() {
+    let box = $('#sup');
+    const tg = tgLink(CFG.supportTg || CFG.tg), ig = igDirect(CFG.ig), tel = String(CFG.phone || '').replace(/\D/g, '');
+    const rows = [
+      tg && `<a class="sup__a" href="${esc(tg)}" target="_blank" rel="noopener">${icon('tg')}<span>Написати в Telegram</span></a>`,
+      ig && `<a class="sup__a" href="${esc(ig)}" target="_blank" rel="noopener">${icon('ig')}<span>Написати в Instagram</span></a>`,
+      tel && `<a class="sup__a" href="tel:+${tel}">${icon('phone')}<span>Подзвонити</span></a>`
+    ].filter(Boolean);
+    if (!rows.length) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'sup'; box.id = 'sup'; document.body.appendChild(box); }
+    const open = box.classList.contains('on');
+    box.innerHTML = `
+      <div class="sup__box" id="supBox" role="dialog" aria-label="Підтримка">
+        <p class="sup__h">Підтримка</p>
+        ${CFG.hours ? `<p class="sup__t">${esc(CFG.hours)}</p>` : ''}
+        ${rows.join('')}
+      </div>
+      <button class="sup__btn" type="button" aria-expanded="${open}" aria-controls="supBox" aria-label="Підтримка">${icon('chat')}<span>Підтримка</span></button>`;
+    const btn = $('.sup__btn', box);
+    const set = on => { box.classList.toggle('on', on); btn.setAttribute('aria-expanded', String(on)); };
+    btn.addEventListener('click', () => set(!box.classList.contains('on')));
+    watch(document, 'click', e => { if (!e.target.closest('#sup')) set(false); });
+    watch(document, 'keydown', e => { if (e.key === 'Escape') set(false); });
+    // не закривати головні кнопки сторінки
+    const keep = () => {
+      const r = btn.getBoundingClientRect();
+      const hit = $$('#pdp .btn, .co2__foot .btn, .co2__foot .agree').some(el => {
+        const b = el.getBoundingClientRect();
+        return b.width && b.right > r.left - 8 && b.left < r.right + 8 && b.bottom > r.top - 8 && b.top < r.bottom + 8;
+      });
+      box.classList.toggle('sup--away', hit && !box.classList.contains('on'));
+    };
+    // звичайний таймер, не кадри анімації: у вбудованих браузерах і фонових вкладках їх може не бути
+    let kt = 0;
+    watch(window, 'scroll', () => { if (!kt) kt = setTimeout(() => { kt = 0; keep(); }, 60); }, { passive: true });
+    watch(window, 'resize', keep);
+    keep();
   }
 
   /* Блоки «заголовок + абзац + список», з яких складені сторінки доставки
