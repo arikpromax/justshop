@@ -427,6 +427,9 @@
             <li><a href="tel:+${esc(String(CFG.phone).replace(/\D/g, ''))}">${icon('phone')}<span>${esc(CFG.phone)}</span></a></li>
             <li><a href="mailto:${esc(CFG.email)}">${icon('mail')}<span>${esc(CFG.email)}</span></a></li>
             <li><p>${icon('clock')}<span>${esc(CFG.hours)}</span></p></li>
+            ${CFG.address ? `<li>${CFG.map
+              ? `<a href="${esc(CFG.map)}" target="_blank" rel="noopener">${icon('pin')}<span>${esc(CFG.address)}</span></a>`
+              : `<p>${icon('pin')}<span>${esc(CFG.address)}</span></p>`}</li>` : ''}
           </ul></div>
         </div>
         <div class="ft__legal">
@@ -478,7 +481,9 @@
     const rows = [
       tg && `<a class="sup__a" href="${esc(tg)}" target="_blank" rel="noopener">${icon('tg')}<span>Написати в Telegram</span></a>`,
       ig && `<a class="sup__a" href="${esc(ig)}" target="_blank" rel="noopener">${icon('ig')}<span>Написати в Instagram</span></a>`,
-      tel && `<a class="sup__a" href="tel:+${tel}">${icon('phone')}<span>Подзвонити</span></a>`
+      tel && `<a class="sup__a" href="tel:+${tel}">${icon('phone')}<span>Подзвонити</span></a>`,
+      // магазин у Києві — прийти приміряти; карта відкривається з маршрутом
+      CFG.address && `<a class="sup__a" href="${esc(CFG.map || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(CFG.address))}" target="_blank" rel="noopener">${icon('pin')}<span>${esc(CFG.address)}</span></a>`
     ].filter(Boolean);
     if (!rows.length) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement('div'); box.className = 'sup'; box.id = 'sup'; document.body.appendChild(box); }
