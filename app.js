@@ -213,6 +213,14 @@
     PRODUCTS.forEach(p => {
       const m = by[p.itemId];
       if (!m) return;
+      /* Розмір, який є на складі, показуємо завжди — навіть якщо його немає
+         в списку розмірів картки (2026-12-08: 9 розмірів на 5 картках лежали
+         на складі, але кнопки не було, і купити їх було неможливо). */
+      const extra = Object.keys(m.free).filter(k => m.free[k] > 0 && !p.sizes.includes(k));
+      if (extra.length) {
+        const real = p.sizes.length === 1 && p.sizes[0] === 'Універсальний' && !m.free['Універсальний'] ? [] : p.sizes;
+        p.sizes = tidySizes(real.concat(extra));
+      }
       p.stk = m.free;
       p.stkKey = m.key;
       p.stkLow = m.low;
