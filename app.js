@@ -332,13 +332,15 @@
   }
 
   /* ---------- шапка, біжучий рядок, підвал ---------- */
+  // запасний набір фраз; справжній — з адмінки (текст ticker, кожна фраза з нового рядка)
   const TICKER = ['Оригінал з Європи', 'Знайдемо будь-яку річ', 'Самовивіз у Києві', 'Нова Пошта по Україні', 'Фото бірок до оплати', 'Офіційний партнер ФК «Тростянець» і ФК Rebel'];
   const DIAG = '<svg class="tick__d" viewBox="0 0 22 8" aria-hidden="true"><path d="M2 8 6 0M8 8 12 0M14 8 18 0" stroke="#ff3b14" stroke-width="1.4"/></svg>';
 
   function chrome() {
     const t = $('#tick');
     if (t) {
-      const seq = `<div class="tick__seq">${TICKER.map(s => `<span>${esc(s)}</span>${DIAG}`).join('')}</div>`;
+      const list = Array.isArray(CFG.ticker) && CFG.ticker.length ? CFG.ticker : TICKER;
+      const seq = `<div class="tick__seq">${list.map(s => `<span>${esc(s)}</span>${DIAG}`).join('')}</div>`;
       t.innerHTML = `<div class="tick__in">${seq}${seq}</div>`;
     }
 

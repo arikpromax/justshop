@@ -173,6 +173,8 @@
     put('support_tg', v => { CFG.supportTg = v; });
     // святкове оформлення банера — перемикач в адмінці: "1" увімкнено, порожньо вимкнено
     put('xmas', v => { CFG.xmas = v === '1'; });
+    // рядок, що біжить, угорі сторінки: кожна фраза з нового рядка
+    put('ticker', v => { CFG.ticker = String(v).split(/\r?\n/).map(s => s.trim()).filter(Boolean); });
     put('address', v => { CFG.address = v; });
     put('map', v => { CFG.map = v; });
     put('seller_name', v => { CFG.sellerName = v; });
