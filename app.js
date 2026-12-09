@@ -2891,40 +2891,110 @@
      Інший новий перехід за посиланням відкривається, як завжди, згори. */
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
   const scrollKey = () => 'js_scroll:' + location.pathname + location.search;
-  // місце й коли його запамʼятали: «y|час»
-  const keepScroll = () => { try { sessionStorage.setItem(scrollKey(), Math.round(scrollY) + '|' + Date.now()); } catch (e) {} };
+  /* Крім пікселів памʼятаємо товар, на якому людина зупинилась (перша плитка
+     каталогу під шапкою), і його відступ від верху екрана. На телефоні банер і
+     розпродаж над каталогом догружаються пізніше й зсувають сторінку — тоді
+     вертаємо саме до цього товару, а не на старі пікселі. «y|час|товар|відступ» */
+  const topCard = () => {
+    const hdr = $('#hdr'), top = hdr ? hdr.getBoundingClientRect().bottom : 0;
+    const g = document.getElementById('grid');
+    if (!g) return ['', 0];
+    // у плитці два посилання на товар (фото й назва) — міряємо саму плитку
+    for (const a of g.querySelectorAll('a[href^="p/"]')) {
+      const r = (a.closest('article') || a).getBoundingClientRect();
+      if (r.bottom > top + 1) return [a.getAttribute('href') || '', Math.round(r.top)];
+    }
+    return ['', 0];
+  };
+  let restoreY = -1, restoreHref = '', restoreOff = 0, restoreUntil = 0, restoring = false, settleUntil = 0;
+  // поки місце ще не повернули, нічого не записуємо — інакше старе місце затреться верхом сторінки
+  const pending = () => restoreY >= 0 || settleUntil > 0;
+  const keepScroll = () => {
+    if (pending()) return;
+    try {
+      const [h, off] = scrollY > 0 ? topCard() : ['', 0];
+      sessionStorage.setItem(scrollKey(), [Math.round(scrollY), Date.now(), h, off].join('|'));
+    } catch (e) {}
+  };
   let scrollT = 0;
   addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(keepScroll, 150); }, { passive: true });
   addEventListener('pagehide', keepScroll);
+  const readSaved = () => {
+    try {
+      const [y, t, h, off] = (sessionStorage.getItem(scrollKey()) || '').split('|');
+      return { y: Number(y) || 0, t: Number(t) || 0, h: h || '', off: Number(off) || 0 };
+    } catch (e) { return { y: 0, t: 0, h: '', off: 0 }; }
+  };
   const navType = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type : ''; } catch (e) { return ''; } })();
   // звідки прийшли (лише з цього ж сайту) і які сторінки — списки, а які — товар
   const refPath = (() => { try { const r = new URL(document.referrer); return r.origin === location.origin ? r.pathname : ''; } catch (e) { return ''; } })();
   const isListPath = p => /^\/(katalog(\.html)?|c\/[^/]+\/?(index\.html)?)$/.test(p);
   const isProductPath = p => /^\/(p\/|tovar)/.test(p);
   const backToList = navType === 'navigate' && isProductPath(refPath) && isListPath(location.pathname);
-  let restoreY = -1, restoreUntil = 0, restoring = false;
   if (navType === 'reload' || navType === 'back_forward' || backToList) {
-    let y = 0, t = 0;
-    try { [y, t] = (sessionStorage.getItem(scrollKey()) || '').split('|').map(Number); } catch (e) {}
+    const s = readSaved();
     // посиланням — лише якщо гортали тут нещодавно (за годину), інакше як новий вхід — згори
-    if (backToList && !(Date.now() - (t || 0) < 3600e3)) y = 0;
-    if (y > 0) { restoreY = y; restoreUntil = Date.now() + 6000; }
+    if (s.y > 0 && !(backToList && !(Date.now() - s.t < 3600e3))) { restoreY = s.y; restoreHref = s.h; restoreOff = s.off; }
   }
-  // людина сама почала гортати чи клацати — більше не втручаємось
-  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => addEventListener(ev, () => { restoreY = -1; }, { passive: true, once: true }));
+  /* Людина сама гортає — більше не втручаємось. Саме гортання, а не дотик:
+     на телефоні палець торкається екрана й тоді, коли сторінка ще вантажиться,
+     і через це «Назад» вертав на початок (Ярослав, 09.12.2026). */
+  const stopRestore = () => { restoreY = -1; settleUntil = 0; };
+  ['wheel', 'touchmove', 'keydown'].forEach(ev => addEventListener(ev, stopRestore, { passive: true }));
+  addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') stopRestore(); }, { passive: true });
+  // де має бути верх екрана: біля запамʼятованого товару; null — його ще не домальовано
+  const targetY = () => {
+    if (!restoreHref) return restoreY;
+    const g = document.getElementById('grid');
+    const a = g && $$('a[href^="p/"]', g).find(x => x.getAttribute('href') === restoreHref);
+    return a ? Math.max(0, Math.round((a.closest('article') || a).getBoundingClientRect().top + scrollY - restoreOff)) : null;
+  };
+  // ще 2,5 с після повернення підрівнюємо: фото над каталогом можуть догрузитись і зсунути сторінку
+  function settle() {
+    settleUntil = Date.now() + 2500;
+    const tick = () => {
+      if (!settleUntil || Date.now() > settleUntil) { settleUntil = 0; return; }
+      const y = targetY();
+      if (y !== null && Math.abs(y - scrollY) > 4) scrollTo(0, y);
+      setTimeout(tick, 200);
+    };
+    setTimeout(tick, 200);
+  }
   function restoreScroll() {
-    if (restoring) return;
+    if (restoring || restoreY < 0) return;
     restoring = true;
+    // час рахуємо від моменту, коли каталог намальовано, а не від початку завантаження:
+    // на повільному мобільному інтернеті дані приходять за кілька секунд
+    restoreUntil = Date.now() + 8000;
+    let byPixels = !restoreHref;
     const step = () => {
       if (restoreY < 0 || Date.now() > restoreUntil) { restoreY = -1; restoring = false; return; }
+      let y = byPixels ? restoreY : targetY();
+      if (y === null) {
+        // товару ще немає на сторінці — домальовуємо порцію каталогу
+        if (window.JS_MORE && window.JS_MORE()) { setTimeout(step, 16); return; }
+        byPixels = true; y = restoreY;   // товару вже немає (продали) — вертаємо за пікселями
+      }
       const maxY = document.documentElement.scrollHeight - innerHeight;
-      if (maxY >= restoreY - 2) { scrollTo(0, restoreY); restoreY = -1; restoring = false; return; }
+      if (maxY >= y - 2) {
+        scrollTo(0, y);
+        restoreY = -1; restoring = false;
+        if (!byPixels) settle(); else settleUntil = 0;
+        return;
+      }
       // сторінка ще коротша, ніж треба: каталог домальовує наступну порцію
-      if (window.JS_MORE && window.JS_MORE()) requestAnimationFrame(step);
+      if (window.JS_MORE && window.JS_MORE()) setTimeout(step, 16);
       else setTimeout(step, 120);
     };
     step();
   }
+  // Браузер віддав сторінку з памʼяті (без перезавантаження), але скинув її нагору —
+  // вертаємо так само. Якщо місце збереглось само, нічого не робимо.
+  addEventListener('pageshow', e => {
+    if (!e.persisted || scrollY > 4) return;
+    const s = readSaved();
+    if (s.y > 0) { restoreY = s.y; restoreHref = s.h; restoreOff = s.off; restoreScroll(); }
+  });
 
   function boot() {
     /* Спершу знімаємо таймери й слухачі від минулого малювання, і лише
