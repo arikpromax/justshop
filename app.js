@@ -819,6 +819,9 @@
   function heroPics() {
     const hero = $('.hero');
     if (!hero) return;
+    // головна перемальовується (приїхали дані з адмінки) — стару смугу прибираємо, а не кладемо другу зверху
+    hero.querySelectorAll('.hero__pics').forEach(n => n.remove());
+    hero.classList.remove('hero--pics', 'hero--logo');
     if (CFG.heroLogo) { heroLogo(hero); return; }
     const list = (CFG.hero || []).filter(Boolean);
     if (!list.length) return;
@@ -867,8 +870,138 @@
     hero.classList.add('hero--pics', 'hero--logo');
   }
 
+  /* ---------- Святкове оформлення банера (перемикач в адмінці, текст xmas = "1") ----------
+     Шапка Санти на «just» у логотипі й сніг, що падає. Сніг — лише в банері:
+     малюється, тільки поки банер на екрані й вкладка відкрита (батарея телефона);
+     хто вимкнув анімацію в системі, бачить нерухомі сніжинки. */
+  function xmas() {
+    const hero = $('.hero');
+    if (!CFG.xmas || !hero) return;
+
+    // шапка — поверх затемнення банера, прив'язана до логотипа у відсотках від його розміру
+    const logo = $('.hero__pics--logo img', hero);
+    if (logo) {
+      const hat = new Image();
+      hat.className = 'hero__hat';
+      hat.alt = '';
+      hat.setAttribute('aria-hidden', 'true');
+      hat.src = 'img/xmas/hat.webp';
+      hero.appendChild(hat);
+      const place = () => {
+        const L = logo.getBoundingClientRect(), H = hero.getBoundingClientRect();
+        if (!L.width) return;
+        // «just» починається на ~25% ширини й ~22% висоти логотипа; шапка сідає на «j»
+        hat.style.width = (L.width * 0.26) + 'px';
+        hat.style.left = (L.left - H.left + L.width * 0.20) + 'px';
+        hat.style.top = (L.top - H.top + L.width * 0.095) + 'px';
+        hat.style.opacity = getComputedStyle(logo).opacity < 1 ? '.92' : '1';
+      };
+      if (logo.complete) place(); else logo.addEventListener('load', place, { once: true });
+      let rt = 0;
+      watch(window, 'resize', () => { clearTimeout(rt); rt = setTimeout(place, 120); });
+      held.push(() => hat.remove());
+    }
+
+    // сніг
+    const cv = document.createElement('canvas');
+    cv.className = 'hero__snow';
+    cv.setAttribute('aria-hidden', 'true');
+    hero.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    if (!ctx) { cv.remove(); return; }
+    // сніжинка-кристал: шість променів із двома гілочками, як на святковій картинці
+    const crystal = size => {
+      const c = document.createElement('canvas'), s = Math.ceil(size * 2) + 4;
+      c.width = c.height = s;
+      const x = c.getContext('2d');
+      x.translate(s / 2, s / 2);
+      x.strokeStyle = '#fff';
+      x.lineCap = 'round';
+      x.lineWidth = Math.max(1.1, size / 9);
+      for (let i = 0; i < 6; i++) {
+        x.beginPath();
+        x.moveTo(0, 0); x.lineTo(0, -size);
+        x.moveTo(0, -size * 0.55); x.lineTo(-size * 0.26, -size * 0.78);
+        x.moveTo(0, -size * 0.55); x.lineTo(size * 0.26, -size * 0.78);
+        x.moveTo(0, -size * 0.3); x.lineTo(-size * 0.18, -size * 0.45);
+        x.moveTo(0, -size * 0.3); x.lineTo(size * 0.18, -size * 0.45);
+        x.stroke();
+        x.rotate(Math.PI / 3);
+      }
+      return c;
+    };
+    const sprites = [crystal(7), crystal(10), crystal(14)];
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W = 0, Hh = 0, dpr = 1, flakes = [];
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const make = (y) => {
+      const big = Math.random() < 0.22;   // кожна п'ята — кристал, решта — пухнасті крапки
+      return {
+        x: rnd(0, W), y: y == null ? rnd(-Hh, 0) : y,
+        r: big ? 0 : rnd(1.2, 3.4),
+        sp: big ? sprites[(Math.random() * sprites.length) | 0] : null,
+        a: big ? rnd(0.55, 0.9) : rnd(0.35, 0.85),
+        vy: big ? rnd(14, 26) : rnd(18, 46),      // px за секунду
+        sw: rnd(6, 22), ph: rnd(0, Math.PI * 2), fq: rnd(0.4, 1.1),
+        rot: rnd(0, Math.PI), vr: rnd(-0.4, 0.4)
+      };
+    };
+    const size = () => {
+      const r = hero.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = r.width; Hh = r.height;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.round(Math.min(70, Math.max(24, (W * Hh) / 9000)));
+      flakes = Array.from({ length: n }, () => make(rnd(0, Hh)));
+    };
+    const paint = () => {
+      ctx.clearRect(0, 0, W, Hh);
+      for (const f of flakes) {
+        const x = f.x + Math.sin(f.ph) * f.sw;
+        ctx.globalAlpha = f.a;
+        if (f.sp) {
+          ctx.save(); ctx.translate(x, f.y); ctx.rotate(f.rot);
+          ctx.drawImage(f.sp, -f.sp.width / 2, -f.sp.height / 2);
+          ctx.restore();
+        } else {
+          ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff'; ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+    let raf = 0, last = 0, onScreen = true;
+    const frame = t => {
+      raf = 0;
+      const dt = Math.min(0.05, last ? (t - last) / 1000 : 0);
+      last = t;
+      for (const f of flakes) {
+        f.y += f.vy * dt; f.ph += f.fq * dt; f.rot += f.vr * dt;
+        if (f.y > Hh + 20) Object.assign(f, make(-20));
+      }
+      paint();
+      run();
+    };
+    const run = () => {
+      if (still || raf || !onScreen || document.hidden) { last = 0; return; }
+      raf = requestAnimationFrame(frame);
+    };
+    size(); paint(); run();
+    let st = 0;
+    watch(window, 'resize', () => { clearTimeout(st); st = setTimeout(() => { size(); paint(); }, 150); });
+    watch(document, 'visibilitychange', run);
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => { onScreen = es[0].isIntersecting; run(); });
+      io.observe(hero);
+      held.push(() => io.disconnect());
+    }
+    held.push(() => { if (raf) cancelAnimationFrame(raf); cv.remove(); });
+  }
+
   function home() {
     heroPics();
+    xmas();
     /* рядок із пропуском */
     const inp = $('#wish'), ghost = $('#wishGhost'), fill = $('#fill');
     const h1 = fill.parentElement;

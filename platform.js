@@ -171,6 +171,8 @@
 
     ['phone', 'hours', 'pickup', 'ig', 'tg', 'tiktok', 'claim', 'email'].forEach(k => put(k, v => { CFG[k] = v; }));
     put('support_tg', v => { CFG.supportTg = v; });
+    // святкове оформлення банера — перемикач в адмінці: "1" увімкнено, порожньо вимкнено
+    put('xmas', v => { CFG.xmas = v === '1'; });
     put('address', v => { CFG.address = v; });
     put('map', v => { CFG.map = v; });
     put('seller_name', v => { CFG.sellerName = v; });

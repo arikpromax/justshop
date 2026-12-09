@@ -120,6 +120,9 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
   .hero--logo::before{background:linear-gradient(180deg,rgba(11,11,12,.22) 0%,rgba(11,11,12,.3) 30%,rgba(11,11,12,.72) 62%,rgba(11,11,12,.94) 100%),radial-gradient(90% 60% at 18% 0%,rgba(255,59,20,.18),transparent 62%)}}
 .hero--pics::before{background:linear-gradient(180deg,rgba(11,11,12,.74) 0%,rgba(11,11,12,.34) 42%,rgba(11,11,12,.92) 100%),radial-gradient(90% 60% at 18% 0%,rgba(255,59,20,.2),transparent 62%)}
 .hero__in{position:relative;z-index:2;max-width:var(--max);margin-inline:auto;padding-inline:var(--pad)}
+/* святкове оформлення (перемикач в адмінці): шапка на логотипі й сніг — над затемненням, під текстом */
+.hero__hat{position:absolute;z-index:1;height:auto;pointer-events:none;transform:rotate(-6deg);transform-origin:60% 80%;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+.hero__snow{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .hero__kick{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:clamp(22px,4vh,44px)}
 .hero__kick span{font-family:var(--mono);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--mut-dk)}
 .hero__kick b{color:var(--acc);font-weight:500}
