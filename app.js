@@ -164,13 +164,15 @@
     const lo = list.reduce((a, b) => (b.v < a.v ? b : a));
     p.from = list.some(x => x.v !== lo.v);
     p.price = lo.v;
-    p.old = p.from ? 0 : oldOf(p, lo.s);
+    // стара ціна саме того розміру, що дає «від»: якщо найнижча ціна — акційна,
+    // її видно закресленою й на плитці (09.12.2026: акція лише на одному розмірі Cortez)
+    const o = oldOf(p, lo.s);
+    p.old = o > lo.v ? o : 0;
   }
-  // ціна на сторінці товару: розмір обрали — його ціна, ще ні — «від»
+  // ціна на сторінці товару: розмір обрали — його ціна, ще ні — «від» (з акцією, якщо вона на ньому)
   const priceHtml = (p, size) => {
-    if (!size && p.from) return 'від ' + money(p.price);
     const v = size ? priceOf(p, size) : p.price, o = size ? oldOf(p, size) : p.old;
-    return money(v) + (o > v ? `<s>${money(o)}</s><em>−${Math.round((1 - v / o) * 100)}%</em>` : '');
+    return (!size && p.from ? 'від ' : '') + money(v) + (o > v ? `<s>${money(o)}</s><em>−${Math.round((1 - v / o) * 100)}%</em>` : '');
   };
   const inCart = (id, size) => cart.filter(l => l.id === id && l.size === size)
     .reduce((n, l) => n + l.qty, 0);
@@ -326,7 +328,7 @@
       <div class="card__b">
         ${p.brand ? `<span class="card__brand">${esc(p.brand)}</span>` : ''}
         <h3 class="card__n"><a href="${prodUrl(p)}">${esc(p.name)}</a></h3>
-        <p class="card__p">${p.from ? 'від ' + money(p.price) : p.old ? `<u>${money(p.price)}</u><s>${money(p.old)}</s>` : money(p.price)}</p>
+        <p class="card__p">${p.old ? `<u>${p.from ? 'від ' : ''}${money(p.price)}</u><s>${money(p.old)}</s>` : (p.from ? 'від ' : '') + money(p.price)}</p>
       </div>
     </article>`;
   }
