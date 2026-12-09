@@ -1097,33 +1097,16 @@
       if (tc >= w.length) hold = 18;
     }, 95);
 
-    /* стрічка категорій */
-    $('#rail').innerHTML = CATS.map(c => {
+    /* стрічка категорій. Першою — «Розпродаж» кольору акційної ціни: усі товари
+       зі знижкою з усіх розділів (Віталій, 09.12.2026; замість каруселі на головній).
+       Немає жодної знижки — плитки немає. Самі товари лишаються й у своїх розділах. */
+    const saleN = SHOWN.filter(p => p.old > 0).length;
+    $('#rail').innerHTML = (saleN
+      ? `<a class="rail__sale" href="katalog?sale=1">${icon('tag')}<em>${esc(HEAD.sale_title || 'Розпродаж')}</em><i>${saleN}</i></a>`
+      : '') + CATS.map(c => {
       const n = SHOWN.filter(p => p.cat === c.id).length;
       return `<a href="${catUrl(c.id)}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
     }).join('');
-
-    /* розпродаж окремою каруселлю */
-    const sale = SHOWN.filter(p => p.old > 0);
-    const car = $('#sale');
-    if (sale.length) {
-      car.innerHTML = sale.map(card).join('');
-      const ends = () => {
-        $$('[data-car]').forEach(b => {
-          const last = car.scrollWidth - car.clientWidth - 2;
-          b.disabled = b.dataset.car === 'prev' ? car.scrollLeft <= 2 : car.scrollLeft >= last;
-        });
-      };
-      $$('[data-car]').forEach(b => b.addEventListener('click', () => {
-        car.scrollBy({ left: (b.dataset.car === 'next' ? 1 : -1) * car.clientWidth });
-        setTimeout(ends, 450);
-      }));
-      watch(car, 'scroll', ends);
-      watch(window, 'resize', ends);
-      ends();
-    } else {
-      $('#saleSec').hidden = true;
-    }
 
     /* увесь каталог просто на головній, з тими самими фільтрами */
     shop('#shop');
@@ -1170,7 +1153,9 @@
       brand: param('brand'), size: param('size'),
       min: (url.searchParams.get('min') || '').replace(/\D/g, ''),
       max: (url.searchParams.get('max') || '').replace(/\D/g, ''),
-      sort: ['asc', 'desc', 'sale'].indexOf(sortIn) > -1 ? sortIn : 'pop',
+      // «Розпродаж» — лише товари зі знижкою; без іншого сортування — спершу найбільша знижка
+      sale: url.searchParams.get('sale') === '1',
+      sort: ['asc', 'desc', 'sale'].indexOf(sortIn) > -1 ? sortIn : (url.searchParams.get('sale') === '1' ? 'sale' : 'pop'),
       view: url.searchParams.get('view') === 'list' ? 'list' : 'grid'
     };
     const BRANDS = Array.from(new Set(SHOWN.map(p => p.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'uk'));
@@ -1222,6 +1207,9 @@
             <button class="iconbtn" type="button" data-drwx aria-label="Закрити">${icon('close')}</button>
           </div>
           <div class="drw__body flt" id="flt">
+            <div class="flt__g"><h3>Знижки</h3><div class="fltlist">
+              <label><input type="checkbox" id="fltSale"${st.sale ? ' checked' : ''}>Лише зі знижкою<i>${SHOWN.filter(p => p.old > 0).length}</i></label></div>
+            </div>
             <div class="flt__g"><h3>Категорія</h3><div class="fltlist">
               ${CATS.map(c => `<label><input type="checkbox" data-k="cat" value="${c.id}"${st.cat.includes(c.id) ? ' checked' : ''}>${esc(c.name)}<i>${SHOWN.filter(p => p.cat === c.id).length}</i></label>`).join('')}</div>
             </div>
@@ -1303,6 +1291,7 @@
       let list = SHOWN.slice();
       const s = norm(st.q);
       if (s) list = list.filter(p => hit(p, s));
+      if (st.sale) list = list.filter(p => p.old > 0);
       if (st.cat.length) list = list.filter(p => st.cat.includes(p.cat));
       if (st.brand.length) list = list.filter(p => st.brand.includes(p.brand));
       if (st.size.length) list = list.filter(p => p.sizes.some(x => st.size.includes(x)));
@@ -1349,6 +1338,7 @@
       /* активні фільтри */
       const chipsArr = [];
       if (st.q) chipsArr.push(['q', '«' + st.q + '»']);
+      if (st.sale) chipsArr.push(['sale', HEAD.sale_title || 'Розпродаж']);
       st.cat.forEach(c => chipsArr.push(['cat:' + c, catName(c)]));
       st.brand.forEach(b => chipsArr.push(['brand:' + b, b]));
       st.size.forEach(x => chipsArr.push(['size:' + x, 'розмір ' + x]));
@@ -1362,6 +1352,10 @@
       const u = new URL(location.href);
       u.search = '';
       if (st.q) u.searchParams.set('q', st.q);
+      if (st.sale) u.searchParams.set('sale', '1');
+      // на сторінці каталогу заголовок «Розпродаж», коли показано саме його
+      const kh = !document.body.dataset.cat && page === 'katalog' && $('.page__h h1');
+      if (kh) kh.textContent = st.sale ? (HEAD.sale_title || 'Розпродаж') : 'Каталог';
       /* На сторінці розділу її власний розділ в адресу не пишемо; а якщо
          людина зняла його — пишемо порожній, інакше після «Оновити»
          розділ повернувся б зі сторінки. */
@@ -1380,12 +1374,12 @@
       if (st.view === 'list') u.searchParams.set('view', 'list');
       history.replaceState(null, '', u);
       // для Google: один розділ без інших фільтрів — його готова сторінка, інше — загальний каталог
-      const justCat = st.cat.length === 1 && !st.q && !st.brand.length && !st.size.length && !st.min && !st.max && list.length;
+      const justCat = st.cat.length === 1 && !st.sale && !st.q && !st.brand.length && !st.size.length && !st.min && !st.max && list.length;
       setCanon(justCat ? SITE_URL + '/' + catUrl(st.cat[0]) : SITE_URL + '/katalog');
     }
 
     function resetAll() {
-      st.q = ''; st.cat = []; st.brand = []; st.size = []; st.min = ''; st.max = '';
+      st.q = ''; st.sale = false; st.cat = []; st.brand = []; st.size = []; st.min = ''; st.max = '';
       $$('#flt input[type=checkbox]').forEach(i => { i.checked = false; });
       $$('#flt [data-sz]').forEach(i => i.setAttribute('aria-pressed', 'false'));
       $('#pMin').value = ''; $('#pMax').value = ''; q.value = '';
@@ -1393,6 +1387,7 @@
     }
 
     $('#flt').addEventListener('change', e => {
+      if (e.target.id === 'fltSale') { st.sale = e.target.checked; apply(true); return; }
       const k = e.target.dataset.k;
       if (!k) return;
       const v = e.target.value;
@@ -1419,6 +1414,7 @@
       const k = b.dataset.drop;
       if (k === 'all') { resetAll(); return; }
       if (k === 'q') { st.q = ''; q.value = ''; }
+      else if (k === 'sale') { st.sale = false; $('#fltSale').checked = false; }
       else if (k === 'min') { st.min = ''; $('#pMin').value = ''; }
       else if (k === 'max') { st.max = ''; $('#pMax').value = ''; }
       else {

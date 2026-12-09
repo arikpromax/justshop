@@ -156,6 +156,11 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .rail .ic{font-size:26px;opacity:.85}
 .rail em{font-style:normal;font-family:var(--mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase}
 .rail i{font-style:normal;font-family:var(--mono);font-size:9.5px;opacity:.45}
+/* «Розпродаж» — першою, кольору акційної ціни */
+.rail a.rail__sale{color:var(--acc)}
+.rail a.rail__sale:hover{color:var(--acc);border-color:var(--acc)}
+.rail a.rail__sale .ic{opacity:1}
+.rail a.rail__sale i{opacity:.8}
 
 /* ---------- секції ---------- */
 .sec{padding:clamp(52px,8vw,110px) 0}
