@@ -885,15 +885,15 @@
       hat.className = 'hero__hat';
       hat.alt = '';
       hat.setAttribute('aria-hidden', 'true');
-      hat.src = 'img/xmas/hat.webp';
+      hat.src = 'img/xmas/hat.webp?v=2';
       hero.appendChild(hat);
       const place = () => {
         const L = logo.getBoundingClientRect(), H = hero.getBoundingClientRect();
         if (!L.width) return;
         // «just» починається на ~25% ширини й ~22% висоти логотипа; шапка сідає на «j»
-        hat.style.width = (L.width * 0.26) + 'px';
-        hat.style.left = (L.left - H.left + L.width * 0.20) + 'px';
-        hat.style.top = (L.top - H.top + L.width * 0.095) + 'px';
+        hat.style.width = (L.width * 0.38) + 'px';
+        hat.style.left = (L.left - H.left + L.width * 0.165) + 'px';
+        hat.style.top = (L.top - H.top + L.width * 0.025) + 'px';
         hat.style.opacity = getComputedStyle(logo).opacity < 1 ? '.92' : '1';
       };
       if (logo.complete) place(); else logo.addEventListener('load', place, { once: true });
