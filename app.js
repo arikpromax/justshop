@@ -2378,7 +2378,8 @@
     const form = Object.assign({
       dlv: 'np_branch', pay: 'cod', agree: false,
       area: '', cityRef: '', cityName: '', brRef: '', brName: '',
-      name: '', tel: '', note: ''
+      name: '', tel: '', note: '',
+      promo: null                  // застосований промокод: {code, kind, value, discount, total, sub}
     }, saved);
     const isNP = () => form.dlv.indexOf('np_') === 0;
     /* Місто й відділення — то поле (курʼєр), то список (відділення,
@@ -2469,8 +2470,10 @@
         </form>
 
         <div class="co2__foot">
+          <div class="promo" id="promoBox"></div>
           <div class="co2__tot">
             <span>Товари, ${cartCount()} шт.<b id="sSub"></b></span>
+            <span id="sDiscRow" hidden>Знижка<b id="sDisc"></b></span>
             <span>Доставка<b id="sDlv"></b></span>
             <span class="co2__big">До сплати<b id="sTot"></b></span>
           </div>
@@ -2509,6 +2512,7 @@
         onPick: it => { form.dlv = it.v; npFields(); payOpts(); totals(); },
       });
       $('#ord').addEventListener('submit', submit);
+      promoBox();
       npFields(); payOpts(); totals();
       hold();
     }
@@ -2709,12 +2713,82 @@
       $('#pay').onchange = e => { form.pay = e.target.value; payTouched = true; totals(); };
     }
 
+    /* Промокод. Знижку рахує база (promo_check), вона ж ще раз — під час
+       оформлення (place_order): у браузері її не підробиш. Кошик змінився —
+       перевіряємо код наново, бо знижка залежить від товарів і суми. */
+    const PROMO_WHY = {
+      none: 'Такого промокоду немає або він уже не діє',
+      expired: 'Строк дії промокоду минув',
+      used: 'Цей промокод уже використали',
+      sale: 'Промокод не діє на товари, що вже зі знижкою',
+      lines: 'Не вдалося перевірити промокод — спробуйте ще раз'
+    };
+    const promoWhy = r => r && r.reason === 'min' && r.min_sum
+      ? 'Промокод діє від суми ' + money(Number(r.min_sum))
+      : PROMO_WHY[r && r.reason] || PROMO_WHY.lines;
+    let promoErr = '', promoOpen = false, promoSeq = 0;
+
+    function promoBox() {
+      const box = $('#promoBox');
+      if (!box || !window.JS_DB) return;
+      const p = form.promo;
+      if (p) {
+        box.innerHTML = `<span class="promo__on">Промокод <b>${esc(p.code)}</b>${p.kind === 'pct' ? ' −' + p.value + '%' : ''}</span>
+          <button type="button" class="promo__link" id="promoX">Прибрати</button>`;
+        $('#promoX').onclick = () => { form.promo = null; promoErr = ''; promoOpen = false; keepForm(form); promoBox(); totals(); };
+        return;
+      }
+      if (!promoOpen && !promoErr) {
+        box.innerHTML = '<button type="button" class="promo__link" id="promoOpen">Маю промокод</button>';
+        $('#promoOpen').onclick = () => { promoOpen = true; promoBox(); $('#promoIn').focus(); };
+        return;
+      }
+      box.innerHTML = `<div class="promo__f">
+          <input id="promoIn" type="text" placeholder="Промокод" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" aria-label="Промокод">
+          <button type="button" class="promo__go" id="promoGo">Застосувати</button>
+        </div>
+        <p class="promo__err" id="promoErr" role="status">${esc(promoErr)}</p>`;
+      const inp = $('#promoIn'), go = $('#promoGo');
+      inp.value = form.promoTyped || '';
+      inp.oninput = () => { form.promoTyped = inp.value; };
+      const apply = () => { const c = inp.value.trim(); if (c) promoCheck(c); else inp.focus(); };
+      go.onclick = apply;
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } };
+    }
+
+    async function promoCheck(code, again) {
+      const db = window.JS_DB, lines = orderLines();
+      if (!db || !lines.length) return;
+      const seq = ++promoSeq, sub = cartSum();
+      const go = $('#promoGo');
+      if (go) { go.disabled = true; go.textContent = 'Перевіряю…'; }
+      let r = null;
+      try { r = await db.rpc('promo_check', { p_site: db.id, p_code: code, p_lines: lines }); } catch (e) { r = null; }
+      if (seq !== promoSeq) return;               // поки чекали, людина вже ввела інший код
+      if (r && r.ok) {
+        form.promo = { code: r.code, kind: r.kind, value: Number(r.value), discount: Number(r.discount), total: Number(r.total), sub: sub };
+        form.promoTyped = ''; promoErr = '';
+        if (!again) toast('Промокод застосовано: −' + money(Number(r.discount)));
+      } else {
+        form.promo = null;
+        form.promoTyped = code; promoOpen = true;
+        promoErr = r ? promoWhy(r) : PROMO_WHY.lines;
+      }
+      keepForm(form); promoBox(); totals();
+    }
+
     function totals() {
       const sub = cartSum();
-      const free = CFG.freeFrom && sub > CFG.freeFrom;   // рівно поріг — ще ні, лише понад
-      $('#sSub').textContent = money(sub);
+      // кошик змінився після перевірки коду — знижка інша, питаємо базу ще раз
+      if (form.promo && form.promo.sub !== sub) { const c = form.promo.code; form.promo = null; promoCheck(c, true); }
+      const pr = form.promo;
+      const pay = pr ? pr.total : sub;
+      const free = CFG.freeFrom && pay > CFG.freeFrom;   // від суми вже зі знижкою; рівно поріг — ще ні, лише понад
+      $('#sSub').textContent = money(pr ? pay + pr.discount : sub);
+      $('#sDiscRow').hidden = !pr;
+      $('#sDisc').textContent = pr ? '−' + money(pr.discount) : '';
       $('#sDlv').textContent = form.dlv === 'pickup' ? 'Безкоштовно' : free ? 'За наш рахунок' : 'За тарифом НП';
-      $('#sTot').textContent = money(sub);
+      $('#sTot').textContent = money(pay);
       const notes = [];
       if (isNP() && !free) notes.push('Доставку рахує Нова Пошта за своїм тарифом — оплачується при отриманні.');
       if (isNP() && free) notes.push('Сума понад ' + money(CFG.freeFrom) + ' — доставку Новою Поштою оплачуємо ми.');
@@ -2826,11 +2900,20 @@
               cityRef: form.dlv === 'pickup' ? '' : (form.cityRef || ''),
               branchRef: form.dlv === 'pickup' ? '' : (form.brRef || '')
             },
-            p_total: Math.round(cartSum())
+            p_total: Math.round(cartSum()),
+            // код лише коли застосований: без нього запит такий самий, як до промокодів
+            ...(form.promo ? { p_promo: form.promo.code } : {})
           });
         } catch (err) { res = null; }
         sending = false;
         if (btn) { btn.disabled = false; btn.innerHTML = label; }
+        if (res && res.ok === false && res.error === 'promo') {
+          // код перестав діяти, поки людина оформлювала: прибираємо, суму показуємо чесну
+          form.promo = null; promoOpen = true; promoErr = promoWhy(res);
+          keepForm(form); promoBox(); totals();
+          toast(promoErr + ' — перевірте суму й оформіть ще раз');
+          return;
+        }
         if (res && res.ok === false && res.short) {
           applyShort(res.short);
           toast('Щось уже забрали — перевірте кошик');
@@ -2839,7 +2922,8 @@
         if (res && res.ref) { no = res.ref; saved = true; oid = res.id; dropCache(); }
         /* Ціну рахує база за карткою товару. Якщо її змінили, поки людина
            оформлювала, кажемо чесно, скільки вийшло насправді. */
-        if (saved && res.total != null && Math.round(Number(res.total)) !== Math.round(cartSum())) {
+        const expect = form.promo ? form.promo.total : cartSum();
+        if (saved && res.total != null && Math.round(Number(res.total)) !== Math.round(expect)) {
           toast('Ціну оновлено — до сплати ' + money(Number(res.total)));
         }
       }
@@ -2847,6 +2931,7 @@
         cart.map(l => { const it = cartItem(l.id); return '• ' + it.brand + ' ' + it.name + ' / ' + l.size + ' × ' + l.qty + ' — ' + Math.round(priceOf(it, l.size) * l.qty) + ' грн'; })
       ).concat([
         '', 'Сума: ' + Math.round(cartSum()) + ' грн',
+        form.promo ? 'Промокод ' + form.promo.code + ': −' + Math.round(form.promo.discount) + ' грн, до сплати ' + Math.round(form.promo.total) + ' грн' : '',
         'Доставка: ' + d.n + (form.dlv === 'pickup' ? '' : ' — ' + cityText() + ', ' + brText()),
         'Оплата: ' + p.n,
         'Отримувач: ' + $('#fName').value.trim() + ', ' + $('#fTel').value.trim(),
@@ -2888,6 +2973,7 @@
       });
       const ordered = cart.slice();   // для «скасувати й повернутись у кошик»
       cart = []; writeCart(cart);
+      form.promo = null; form.promoTyped = ''; keepForm(form);   // код — на одне замовлення
 
       /* Карткою: одразу на сторінку оплати. Якщо вона не відкрилась —
          показуємо екран, з якого можна спробувати ще раз. */
