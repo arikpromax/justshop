@@ -721,20 +721,20 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .agree--ask{animation:ask .42s ease}
 .agree--ask input{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,59,20,.25)}
 .co2__foot .btn:hover{background:#fff;border-color:#fff;color:var(--ink)}
-/* промокод у підсумку кошика */
-.promo{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-height:22px}
-.promo__link{background:none;border:0;padding:0;font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut-dk);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.promo__link:hover{color:#fff}
-.promo__on{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut-dk)}
-.promo__on b{color:#fff;font-weight:500;letter-spacing:.06em}
-.promo__f{display:flex;gap:8px;width:min(100%,420px)}
-.promo__f input{flex:1;min-width:0;height:42px;padding:0 13px;border:1px solid rgba(255,255,255,.28);border-radius:var(--r);background:transparent;color:#fff;font-family:var(--mono);font-size:14px;letter-spacing:.08em;text-transform:uppercase}
-.promo__f input::placeholder{color:var(--mut-dk);text-transform:none;letter-spacing:0}
-.promo__f input:focus{border-color:#fff;outline:none}
-.promo__go{height:42px;padding:0 16px;border:1px solid #fff;border-radius:var(--r);background:none;color:#fff;font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
-.promo__go:hover{background:#fff;color:var(--ink)}
+/* промокод — у формі, блок «Оплата» */
+.co2__tot span[hidden]{display:none}
+.co2 .promo{margin-top:18px;margin-bottom:0}
+.promo__f{display:flex;gap:8px}
+.co2 .promo__f input{flex:1;min-width:0;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.co2 .promo__f input::placeholder{font-family:inherit;letter-spacing:0;text-transform:none}
+.promo__go{flex:none;height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:var(--r);background:var(--ink);color:#fff;font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.promo__go:hover{background:var(--acc);border-color:var(--acc)}
 .promo__go:disabled{opacity:.6;cursor:default}
-.promo__err{flex:1 0 100%;margin:0;font-size:12.5px;color:#ff8a7a}
+.promo__on{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border:1px solid var(--acc);border-radius:var(--r);font-size:14px}
+.promo__on b{font-family:var(--mono);letter-spacing:.06em;font-weight:600}
+.promo__x{background:none;border:0;padding:0;font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.promo__x:hover{color:var(--tx)}
+.promo__err{margin:6px 0 0;font-size:12.5px;color:#d23b26}
 .promo__err:empty{display:none}
 @media (max-width:860px){.co2__g{grid-template-columns:1fr}}
 

@@ -2464,13 +2464,13 @@
             <section class="co2__c">
               <h3>Оплата</h3>
               <div class="pays" id="pay"></div>
+              <div class="f promo" id="promoBox"></div>
               <p class="co2__note" id="sNote"></p>
             </section>
           </div>
         </form>
 
         <div class="co2__foot">
-          <div class="promo" id="promoBox"></div>
           <div class="co2__tot">
             <span>Товари, ${cartCount()} шт.<b id="sSub"></b></span>
             <span id="sDiscRow" hidden>Знижка<b id="sDisc"></b></span>
@@ -2726,25 +2726,24 @@
     const promoWhy = r => r && r.reason === 'min' && r.min_sum
       ? 'Промокод діє від суми ' + money(Number(r.min_sum))
       : PROMO_WHY[r && r.reason] || PROMO_WHY.lines;
-    let promoErr = '', promoOpen = false, promoSeq = 0;
+    let promoErr = '', promoSeq = 0;
 
     function promoBox() {
       const box = $('#promoBox');
       if (!box || !window.JS_DB) return;
       const p = form.promo;
       if (p) {
-        box.innerHTML = `<span class="promo__on">Промокод <b>${esc(p.code)}</b>${p.kind === 'pct' ? ' −' + p.value + '%' : ''}</span>
-          <button type="button" class="promo__link" id="promoX">Прибрати</button>`;
-        $('#promoX').onclick = () => { form.promo = null; promoErr = ''; promoOpen = false; keepForm(form); promoBox(); totals(); };
+        box.innerHTML = `<label>Промокод</label>
+          <div class="promo__on">
+            <span><b>${esc(p.code)}</b> ${p.kind === 'pct' ? '−' + p.value + '%' : '−' + money(p.discount)} · застосовано</span>
+            <button type="button" class="promo__x" id="promoX">Прибрати</button>
+          </div>`;
+        $('#promoX').onclick = () => { form.promo = null; promoErr = ''; keepForm(form); promoBox(); totals(); };
         return;
       }
-      if (!promoOpen && !promoErr) {
-        box.innerHTML = '<button type="button" class="promo__link" id="promoOpen">Маю промокод</button>';
-        $('#promoOpen').onclick = () => { promoOpen = true; promoBox(); $('#promoIn').focus(); };
-        return;
-      }
-      box.innerHTML = `<div class="promo__f">
-          <input id="promoIn" type="text" placeholder="Промокод" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" aria-label="Промокод">
+      box.innerHTML = `<label for="promoIn">Промокод</label>
+        <div class="promo__f">
+          <input id="promoIn" type="text" placeholder="Якщо маєте — введіть тут" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40">
           <button type="button" class="promo__go" id="promoGo">Застосувати</button>
         </div>
         <p class="promo__err" id="promoErr" role="status">${esc(promoErr)}</p>`;
@@ -2753,6 +2752,7 @@
       inp.oninput = () => { form.promoTyped = inp.value; };
       const apply = () => { const c = inp.value.trim(); if (c) promoCheck(c); else inp.focus(); };
       go.onclick = apply;
+      // Enter у полі промокоду застосовує код, а не відправляє замовлення
       inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } };
     }
 
@@ -2771,7 +2771,7 @@
         if (!again) toast('Промокод застосовано: −' + money(Number(r.discount)));
       } else {
         form.promo = null;
-        form.promoTyped = code; promoOpen = true;
+        form.promoTyped = code;
         promoErr = r ? promoWhy(r) : PROMO_WHY.lines;
       }
       keepForm(form); promoBox(); totals();
@@ -2909,7 +2909,7 @@
         if (btn) { btn.disabled = false; btn.innerHTML = label; }
         if (res && res.ok === false && res.error === 'promo') {
           // код перестав діяти, поки людина оформлювала: прибираємо, суму показуємо чесну
-          form.promo = null; promoOpen = true; promoErr = promoWhy(res);
+          form.promo = null; promoErr = promoWhy(res);
           keepForm(form); promoBox(); totals();
           toast(promoErr + ' — перевірте суму й оформіть ще раз');
           return;
