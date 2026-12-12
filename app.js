@@ -1558,7 +1558,7 @@
         </div>
         <ul class="usp">
           <li>${icon('shield')}<span><b>Оригінал із перевіркою</b><span>Фото бірок, коробки й чека надсилаємо до відправлення.</span></span></li>
-          <li>${icon('truck')}<span><b>Нова Пошта по Україні</b><span>${CFG.freeFrom ? 'Від ' + money(CFG.freeFrom) + ' — доставка за наш рахунок. ' : ''}Відправлення в день оплати.</span></span></li>
+          <li>${icon('truck')}<span><b>Нова Пошта по Україні</b><span>${CFG.freeFrom ? 'Понад ' + money(CFG.freeFrom) + ' — доставка за наш рахунок. ' : ''}Відправлення в день оплати.</span></span></li>
           <li>${icon('box')}<span><b>Самовивіз у Києві</b><span>${esc(CFG.pickup)}</span></span></li>
           <li>${icon('clock')}<span><b>Обмін 14 днів</b><span>Якщо річ не носили й бірки на місці.</span></span></li>
         </ul>
@@ -2711,7 +2711,7 @@
 
     function totals() {
       const sub = cartSum();
-      const free = CFG.freeFrom && sub >= CFG.freeFrom;
+      const free = CFG.freeFrom && sub > CFG.freeFrom;   // рівно поріг — ще ні, лише понад
       $('#sSub').textContent = money(sub);
       $('#sDlv').textContent = form.dlv === 'pickup' ? 'Безкоштовно' : free ? 'За наш рахунок' : 'За тарифом НП';
       $('#sTot').textContent = money(sub);
