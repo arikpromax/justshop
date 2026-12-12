@@ -50,6 +50,6 @@ jobs:
           # не вийшло — не страшно, наступний запуск згенерує все заново
           for i in 1 2 3; do
             git push && exit 0
-            git pull --rebase -X theirs || { git rebase --abort || true; echo "main змінився — оновить наступний запуск"; exit 0; }
+            git pull --rebase --autostash -X theirs || { git rebase --abort || true; echo "main змінився — оновить наступний запуск"; exit 0; }
           done
           echo "Не вдалося запушити — оновить наступний запуск"
