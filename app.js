@@ -31,6 +31,18 @@
   const page = document.body.dataset.page || '';
   const byId = id => PRODUCTS.find(p => p.id === id);
   const catName = id => (CATS.find(c => c.id === id) || {}).name || '';
+
+  /* Лічильник Google (тег GTM-T8R7DVG4 у <head>): Google Analytics, згодом і Google Ads.
+     Перегляд товару, кошик, оформлення й покупка з сумою — щоб реклама вчилась на
+     справжніх замовленнях. Тег заблокував браузер — сайт працює як завжди, подій просто немає. */
+  const gaEvent = (ev, params) => { try { if (typeof window.gtag === 'function') window.gtag('event', ev, params); } catch (e) {} };
+  const gaItem = (p, size, qty) => ({
+    item_id: p.sku || String(p.id), item_name: p.name, item_brand: p.brand || '',
+    item_category: catName(p.cat), item_variant: size || '',
+    price: Math.round(priceOf(p, size)), quantity: qty || 1
+  });
+  const gaViewed = new Set();          // перегляд товару — раз на сторінку, хоч товар і перемальовується
+  let gaCheckout = false;              // початок оформлення — раз на відкриття кошика
   // якщо в товару є артикул постачальника — показуємо його: за ним шукають
   // і власник, і покупець. Немає — власний номер по порядку.
   const sku = p => (p.sku ? p.sku : 'JS-' + String(PRODUCTS.indexOf(p) + 101));
@@ -244,6 +256,8 @@
     const line = cart.find(l => l.id === id && l.size === size);
     if (line) line.qty += qty || 1; else cart.push({ id, size, qty: qty || 1 });
     writeCart(cart);
+    const p = cartItem(id);
+    if (p) gaEvent('add_to_cart', { currency: 'UAH', value: Math.round(priceOf(p, size) * (qty || 1)), items: [gaItem(p, size, qty)] });
   }
   const cartCount = () => cart.reduce((s, l) => s + l.qty, 0);
   const cartSum = () => cart.reduce((s, l) => { const p = cartItem(l.id); return s + (p ? priceOf(p, l.size) : 0) * l.qty; }, 0);
@@ -1499,6 +1513,10 @@
       root.innerHTML = `<div class="empty"><p class="dsp h-md">Такої позиції немає</p><p>Можливо, вона вже поїхала до власника. Подивіться каталог або замовте пошук.</p><a class="btn" href="katalog">У каталог ${icon('arrow')}</a></div>`;
       return;
     }
+    if (!gaViewed.has(p.id)) {
+      gaViewed.add(p.id);
+      gaEvent('view_item', { currency: 'UAH', value: Math.round(priceOf(p)), items: [gaItem(p)] });
+    }
     document.title = (p.brand ? p.brand + ' ' : '') + p.name + ' — Just shop';
     if (p.itemId) setCanon(SITE_URL + '/' + prodUrl(p));
     // на готовій сторінці опис уже в файлі, і багатший (з розмірами) — не чіпаємо
@@ -2439,6 +2457,11 @@
           <div class="done__cta"><a class="btn" href="katalog">У каталог ${icon('arrow')}</a></div></div>`;
         return;
       }
+      if (!gaCheckout) {
+        gaCheckout = true;
+        const items = cart.map(l => { const it = cartItem(l.id); return it && gaItem(it, l.size, l.qty); }).filter(Boolean);
+        gaEvent('begin_checkout', { currency: 'UAH', value: Math.round(cartSum()), items });
+      }
       wrap.innerHTML = `
         <div id="lines">${lines()}</div>
 
@@ -2925,6 +2948,15 @@
         const expect = form.promo ? form.promo.total : cartSum();
         if (saved && res.total != null && Math.round(Number(res.total)) !== Math.round(expect)) {
           toast('Ціну оновлено — до сплати ' + money(Number(res.total)));
+        }
+        // покупка — лише коли замовлення справді записалось у базу; сума — та, що до сплати
+        if (saved) {
+          gaEvent('purchase', {
+            transaction_id: no, currency: 'UAH',
+            value: Math.round(res.total != null ? Number(res.total) : expect),
+            coupon: form.promo ? form.promo.code : undefined,
+            items: cart.map(l => { const it = cartItem(l.id); return it && gaItem(it, l.size, l.qty); }).filter(Boolean)
+          });
         }
       }
       const text = ['ЗАМОВЛЕННЯ ' + no, ''].concat(
