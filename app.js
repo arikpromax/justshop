@@ -32,7 +32,7 @@
   const byId = id => PRODUCTS.find(p => p.id === id);
   const catName = id => (CATS.find(c => c.id === id) || {}).name || '';
 
-  /* Лічильник Google (тег GTM-T8R7DVG4 у <head>): Google Analytics, згодом і Google Ads.
+  /* Лічильник Google Analytics (G-GHY3JJMR9Z у <head>), згодом до нього підключиться Google Ads.
      Перегляд товару, кошик, оформлення й покупка з сумою — щоб реклама вчилась на
      справжніх замовленнях. Тег заблокував браузер — сайт працює як завжди, подій просто немає. */
   const gaEvent = (ev, params) => { try { if (typeof window.gtag === 'function') window.gtag('event', ev, params); } catch (e) {} };
