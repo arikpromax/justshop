@@ -8,6 +8,8 @@
      p/<номер>-<бренд-і-модель>/  — товар (шаблон — tovar.html)
      c/<розділ>/                  — розділ каталогу (шаблон — katalog.html)
      sitemap.xml            — карта сайту: лише те, що є в наявності
+     merchant.xml           — каталог для Google Merchant Center (товари з фото й ціною
+                              в пошуку, на «Покупках» і під рекламою в YouTube)
    Сторінки — ті самі, що й звичайні: щойно завантажиться скрипт, він
    замінює текстову версію живою (ціни й залишки — свіжі з бази).
 
@@ -113,7 +115,7 @@ function head(html, { title, desc, url, image, type, extra }) {
 async function main() {
   const [items, stock] = await Promise.all([
     all(`/items?site_id=eq.${SITE_ID}&select=id,collection,title,text,price,image_url,extra,sort_order&order=collection,sort_order`),
-    all(`/stock?site_id=eq.${SITE_ID}&select=item_id,size,qty,reserved,price`)
+    all(`/stock?site_id=eq.${SITE_ID}&select=item_id,size,qty,reserved,price,old_price`)
   ]);
   const products = items.filter(r => r.collection === 'products');
   const cats = items.filter(r => r.collection === 'cats')
@@ -140,6 +142,9 @@ async function main() {
     const prices = rows.map(s => num(s.price)).filter(Boolean);
     const base = num(r.price);
     const low = prices.length ? Math.min(...prices) : base;
+    // стара (перекреслена) ціна саме того розміру, що дає найнижчу ціну — як «від … » на сайті
+    const lowRow = rows.find(s => num(s.price) === low);
+    const old = lowRow && num(lowRow.old_price) > low ? num(lowRow.old_price) : 0;
     const high = prices.length ? Math.max(...prices) : base;
     const brand = String(x.brand || '').trim();
     const name = String(r.title || '').trim();
@@ -151,7 +156,8 @@ async function main() {
     const slug = slugOf(tidyBrand(x.brand), name);
     const dir = r.id + (slug ? '-' + slug : '');
     return {
-      id: r.id, dir, label, brand, sku: String(x.sku || '').replace(/__/g, ' + '), cat: x.cat || '',
+      id: r.id, dir, label, brand, sku: String(x.sku || '').replace(/__/g, ' + '), cat: x.cat || '', old,
+      gender: String(x.gender || ''), kids: /дитяч/i.test(name),
       desc: String(r.text || '').trim(), photos, sizes, inStock, low, high,
       url: `${SITE}/p/${dir}/`
     };
@@ -276,7 +282,43 @@ async function main() {
     + '\n</urlset>\n';
   fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), xml);
 
-  console.log(`товарів: ${P.length} (у наявності ${live.length}), розділів: ${usedCats.length}, у карті сайту: ${urls.length}`);
+  /* ---------- каталог для Google Merchant Center ----------
+     Лише те, що є в наявності й має фото. Ціна — найнижча з розмірів у наявності
+     (як «від …» на сторінці товару); є перекреслена — йде як стара ціна, а нова — sale_price.
+     Доставку й повернення Google бере з налаштувань самого Merchant Center. */
+  const GCAT = { vzuttia: '187', shkarpetky: '209', aksesuary: '166' };   // решта — одяг (1604)
+  const GENDER = { m: 'male', w: 'female' };
+  const feed = live.filter(p => p.photos.length && p.brand);
+  const tag = (k, v) => (v === '' || v == null ? '' : `      <g:${k}>${esc(v)}</g:${k}>\n`);
+  const itemsXml = feed.map(p => {
+    const desc = clip(p.desc || `${p.label}. Оригінал з Європи` + (p.sizes.length ? `, розміри в наявності: ${p.sizes.join(', ')}` : '')
+      + '. Доставка Новою Поштою по Україні, самовивіз у Києві.', 4900);
+    return '    <item>\n'
+      + tag('id', p.id)
+      + tag('title', clip(p.label, 150))
+      + tag('description', desc)
+      + tag('link', p.url)
+      + tag('image_link', p.photos[0])
+      + p.photos.slice(1, 10).map(u => tag('additional_image_link', u)).join('')
+      + tag('availability', 'in_stock')
+      + tag('condition', 'new')
+      + tag('price', (p.old || p.low).toFixed(2) + ' UAH')
+      + (p.old ? tag('sale_price', p.low.toFixed(2) + ' UAH') : '')
+      + tag('brand', tidyBrand(p.brand))
+      + (p.sku ? tag('mpn', p.sku) : tag('identifier_exists', 'no'))
+      + tag('google_product_category', GCAT[p.cat] || '1604')
+      + tag('product_type', catName(p.cat))
+      + tag('gender', GENDER[p.gender] || 'unisex')
+      + tag('age_group', p.kids ? 'kids' : 'adult')
+      + '    </item>';
+  }).join('\n');
+  const rss = '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n  <channel>\n'
+    + '    <title>Just shop — оригінальні речі з Європи</title>\n    <link>' + SITE + '/</link>\n'
+    + '    <description>Каталог товарів у наявності</description>\n'
+    + itemsXml + '\n  </channel>\n</rss>\n';
+  fs.writeFileSync(path.join(ROOT, 'merchant.xml'), rss);
+
+  console.log(`товарів: ${P.length} (у наявності ${live.length}), розділів: ${usedCats.length}, у карті сайту: ${urls.length}, у каталозі Merchant: ${feed.length}`);
 }
 
 main().catch(e => { console.error('SEO: ' + e.message); process.exit(1); });
