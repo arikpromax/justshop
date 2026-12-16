@@ -1157,8 +1157,11 @@
     const d = n % 10, h = n % 100;
     return n + NB + (d === 1 && h !== 11 ? 'модель' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'моделі' : 'моделей');
   };
-  const banner = (b, kind, n, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}" href="${catUrl(b.id)}" data-pick="${kind}:${esc(b.id)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
-      ${b.img ? `<img src="${esc(b.img)}" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.remove('bn--pic');this.remove()">` : ''}
+  // без фото (чи воно не завантажилось) — чорне тло з димом і логотип; i — щоб дим у сусідів був різний
+  const banner = (b, kind, n, i, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}" href="${catUrl(b.id)}" data-pick="${kind}:${esc(b.id)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
+      ${b.img ? `<img class="bn__pic" src="${esc(b.img)}" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.remove('bn--pic');this.remove()">` : ''}
+      <span class="bn__bg" style="background-image:url(img/banners/dym-${kind === 'grp' ? 'w' + (i % 3 + 1) : i % 6 + 1}.webp)"></span>
+      <img class="bn__logo" src="img/banners/logo.webp" width="420" height="420" alt="" draggable="false">
       <span class="bn__go">${icon('arrow')}</span>
       <span class="bn__t"><b>${esc(b.name).replace(/\S+-\S+/g, m => `<span class="nb">${m}</span>`)}</b><small>${models(n)}</small></span></a>`;
   /* Натиснули банер чи розділ на головній — нікуди не переходимо: каталог нижче
@@ -1198,11 +1201,11 @@
       .map(g => [g, SHOWN.filter(p => groupOf(p.cat) === g.id).length]).filter(x => x[1]);
     const sports = CFG.sportsOn === false ? [] : SPORTS
       .map(s => [s, SHOWN.filter(p => sportsOf(p).includes(s.id)).length]).filter(x => x[1]);
-    $('#bnGroups').innerHTML = groups.map(([g, n]) => banner(g, 'grp', n)).join('');
+    $('#bnGroups').innerHTML = groups.map(([g, n], i) => banner(g, 'grp', n, i)).join('');
     $('#bnTop').hidden = !groups.length;
     $('#bnSports').hidden = !sports.length;
     box.hidden = !groups.length && !sports.length;
-    if (sports.length) runner($('#bnRun'), copy => sports.map(([s, n]) => banner(s, 'sport', n, copy)).join(''));
+    if (sports.length) runner($('#bnRun'), copy => sports.map(([s, n], i) => banner(s, 'sport', n, i, copy)).join(''));
   }
 
   /* Стрічка сама повільно пливе по колу. Зупиняється, поки на ній мишка чи

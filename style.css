@@ -163,47 +163,48 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .rail a.rail__sale i{opacity:.8}
 
 /* ---------- банери на головній ----------
-   Три великі — на темному, продовжують перший екран; стрічка взуття — на
-   світлому. Без фото банер білий, з фото — знімок із затемненням знизу. */
-.bnsec{position:relative;margin-top:-1px;background:var(--grey)}   /* −1px: без світлої щілини під стрічкою категорій */
+   Мінімалізм (вибір Віталія, 16.12.2026): чорне тло з легким димом, логотип Just shop
+   і назва маленькими літерами. Конкретних моделей немає — банер не застаріє, коли
+   річ продадуть. Додали фото в адмінці — замість логотипа стане воно. */
+.bnsec{position:relative;margin-top:-1px;background:var(--grey);overflow:hidden}   /* −1px: без світлої щілини під стрічкою категорій */
 #bnTop{position:relative;z-index:0;padding-block:clamp(16px,1.7vw,24px)}
 #bnTop::before{content:"";position:absolute;z-index:-1;inset:0 -50vw;background:var(--ink)}
-.bnsec{overflow:hidden}
 .bn3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.15vw,16px)}
-.bn{position:relative;display:flex;align-items:flex-end;overflow:hidden;isolation:isolate;background:#fff;color:var(--tx);border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background .35s var(--ease),color .35s var(--ease),transform .35s var(--ease)}
-.bn3 .bn{height:clamp(124px,11.6vw,178px)}
-.bn img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .8s var(--ease)}
-.bn3 .bn img{object-position:65% 50%}   /* банер вужчає — обрізаємо порожній лівий край, а не річ праворуч */
-.bn--pic{color:#fff;background:var(--ink-2)}
-.bn--pic::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,0) 48%,rgba(11,11,12,.62) 100%)}
-.bn__t{display:block;min-width:0;padding:clamp(14px,1.5vw,24px)}
-.bn__t b{display:block;font-family:var(--dsp);font-weight:800;font-stretch:112%;text-transform:uppercase;letter-spacing:-.022em;line-height:1;font-size:clamp(20px,2.3vw,34px)}
-/* Archivo не має кирилиці: «ЗИМА» малював запасний вузький шрифт, а «GORE-TEX» поруч —
-   широкий Archivo. Назви на банерах і заголовки блоків — жирним Inter Tight: у ньому є
-   і українські, і латинські літери, тож напис однаковий на всіх телефонах і комп'ютерах. */
-.bn__t b,.sechead h2,.page__h h1{font-family:var(--txt);font-stretch:normal;font-weight:800;letter-spacing:-.022em;word-spacing:.06em}
-.nb{white-space:nowrap}   /* «Gore-Tex» не рветься по дефісу */
-.sechead h2.h-lg,.page__h h1.h-lg{font-size:clamp(27px,4.1vw,56px);line-height:1}
-#bn h2,.sechead h2[data-txt=catalog_title]{max-width:none}
-.bn__t small{display:block;margin-top:8px;font-size:14px;line-height:1.2;color:var(--mut);transition:color .35s var(--ease)}
+.bn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,1.5vw,22px);overflow:hidden;isolation:isolate;background:#0b0b0c;color:#fff;text-align:center;border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.bn::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);transition:box-shadow .25s var(--ease)}
+.bn__bg{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;transition:transform .9s var(--ease),filter .5s var(--ease)}
+.bn__logo{width:54%;height:auto;transition:transform .5s var(--ease)}
+.bn3 .bn{flex-direction:row;gap:clamp(12px,1.5vw,24px);height:clamp(124px,11.6vw,178px)}
+.bn3 .bn__logo{width:auto;height:66%}
+.bn3 .bn__t{text-align:left}
+.bn__t{display:block;min-width:0}
+.bn__t b{display:block;font-family:var(--txt);font-weight:600;text-transform:lowercase;letter-spacing:-.01em;line-height:1.15;font-size:clamp(18px,1.5vw,23px)}
+.bn__t small{display:block;margin-top:5px;font-size:13px;line-height:1.2;color:rgba(255,255,255,.55)}
+/* з фото: знімок на весь банер, назва внизу ліворуч */
+.bn__pic{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .9s var(--ease)}
+.bn--pic .bn__bg,.bn--pic .bn__logo{display:none}
+.bn.bn--pic{flex-direction:row;align-items:flex-end;justify-content:flex-start;text-align:left;padding:clamp(14px,1.5vw,24px)}
+.bn--pic::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,0) 48%,rgba(11,11,12,.62) 100%)}
 .bn--pic .bn__t small{color:rgba(255,255,255,.8)}
-.bn__go{position:absolute;top:clamp(10px,1vw,16px);right:clamp(10px,1vw,16px);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--grey);font-size:18px;transition:background .25s var(--ease),color .25s var(--ease),transform .35s var(--ease)}
-.bn--pic .bn__go{background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+/* стрілка — лише під мишкою і на вибраному */
+.bn__go{position:absolute;top:clamp(10px,1vw,16px);right:clamp(10px,1vw,16px);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--acc);font-size:16px;opacity:0;transform:scale(.7);transition:opacity .25s var(--ease),transform .35s var(--ease)}
 @media (hover:hover){
-  .bn:hover{background:var(--ink);color:#fff}
-  .bnsec #bnTop .bn:not(.bn--pic):hover{background:var(--acc)}
-  .bn:hover .bn__t small{color:rgba(255,255,255,.72)}
-  .bn:hover .bn__go{background:var(--acc);color:#fff;transform:rotate(-45deg)}
-  #bnTop .bn:not(.bn--pic):hover .bn__go{background:#fff;color:var(--acc)}
-  .bn:hover img{transform:scale(1.05)}
+  .bn:hover .bn__bg{transform:scale(1.08);filter:brightness(1.5)}
+  .bn:hover .bn__logo{transform:scale(1.05)}
+  .bn:hover .bn__pic{transform:scale(1.05)}
+  .bn:hover .bn__go{opacity:1;transform:rotate(45deg)}
 }
 .bn:focus-visible{outline-offset:-4px}
 /* банер, товари якого зараз у каталозі нижче */
-.bn.is-on{background:var(--ink);color:#fff}
-#bnTop .bn.is-on:not(.bn--pic){background:var(--acc)}
-.bn.is-on .bn__t small{color:rgba(255,255,255,.75)}
-.bn.is-on .bn__go{background:var(--acc);color:#fff;transform:rotate(90deg)}
-#bnTop .bn.is-on:not(.bn--pic) .bn__go{background:#fff;color:var(--acc)}
+.bn.is-on::after{box-shadow:inset 0 0 0 2px var(--acc)}
+.bn.is-on .bn__go{opacity:1;transform:rotate(90deg)}
+/* Archivo не має кирилиці: «ЗИМА» малював запасний вузький шрифт, а «GORE-TEX» поруч —
+   широкий Archivo. Заголовки блоків — жирним Inter Tight: у ньому є і українські,
+   і латинські літери, тож напис однаковий на всіх телефонах і комп'ютерах. */
+.sechead h2,.page__h h1{font-family:var(--txt);font-stretch:normal;font-weight:800;letter-spacing:-.022em;word-spacing:.06em}
+.nb{white-space:nowrap}   /* «Gore-Tex» не рветься по дефісу */
+.sechead h2.h-lg,.page__h h1.h-lg{font-size:clamp(27px,4.1vw,56px);line-height:1}
+#bn h2,.sechead h2[data-txt=catalog_title]{max-width:none}
 .rail a.is-on{color:#fff;border-color:var(--acc)}
 
 /* ---------- вкладки каталогу на телефоні ---------- */
@@ -240,12 +241,9 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .bnrun.is-drag .bn{pointer-events:none}
 .bnset{display:flex;gap:12px;flex:none}
 .bnrun .bn{flex:none;width:clamp(186px,18.8vw,290px);aspect-ratio:3/4}
-.bnrun .bn__t b{font-size:clamp(18px,1.65vw,25px)}
 @media (max-width:640px){
   #bnTop{display:none}   /* на телефоні лише стрічка взуття: розділи й так у рядку над нею */
-  .bn__t b{font-size:19px}
-  .bn__t small{margin-top:6px;font-size:13px}
-  .bn__go{width:32px;height:32px;font-size:15px}
+  .bn__t b{font-size:18px}
   .bnnav{display:none}
   .bnrun{gap:10px;-webkit-mask-image:none;mask-image:none}
   .bnset{gap:10px}

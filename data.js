@@ -87,25 +87,25 @@ const CATS = [
    SPORTS — стрічка «взуття за призначенням». words — слова, за якими модель
             потрапляє в розділ; rest — сюди йде все взуття, що не підійшло нікуди.
             full — заголовок сторінки розділу й назва для Google.
-   Без фото (img) банер білий.
+   Без фото (img) — чорний банер з логотипом.
    -------------------------------------------------------------- */
 const GROUPS = [
-  { id: 'vzuttia',   name: 'Взуття',    cats: ['vzuttia'],   img: 'img/banners/vzuttia.webp' },
-  { id: 'odiah',     name: 'Одяг',      cats: [],            img: 'img/banners/odiah.webp' },
-  { id: 'aksesuary', name: 'Аксесуари', cats: ['aksesuary'], img: 'img/banners/aksesuary.webp' }
+  { id: 'vzuttia',   name: 'Взуття',    cats: ['vzuttia'],   img: '' },
+  { id: 'odiah',     name: 'Одяг',      cats: [],            img: '' },
+  { id: 'aksesuary', name: 'Аксесуари', cats: ['aksesuary'], img: '' }
 ];
 
 const SPORTS = [
-  { id: 'krosivky-na-kozhen-den', name: 'На кожен день', full: 'Кросівки на кожен день', rest: true, img: 'img/banners/na-kozhen-den.webp', words: [] },
-  { id: 'bihovi-krosivky', name: 'Біг', full: 'Бігові кросівки', img: 'img/banners/bih.webp',
+  { id: 'krosivky-na-kozhen-den', name: 'На кожен день', full: 'Кросівки на кожен день', rest: true, img: '', words: [] },
+  { id: 'bihovi-krosivky', name: 'Біг', full: 'Бігові кросівки', img: '',
     words: ['для бігу', 'бігов', 'running shoe', 'racing shoe', 'winflo', 'downshifter', 'pegasus', 'vomero 17', 'vomero 18', 'vomero plus', 'vomero premium', 'vaporfly', 'alphafly', 'zoom fly', 'invincible', 'infinity run', 'revolution', 'journey run', 'cloudmonster', 'cloudeclipse', 'cloudsurfer', 'cloudrunner', 'cloudflow', 'cloudboom', 'cloudstratus', 'cloudswift'] },
-  { id: 'futbolne-vzuttia', name: 'Футбол', full: 'Футбольне взуття', img: 'img/banners/futbol.webp',
+  { id: 'futbolne-vzuttia', name: 'Футбол', full: 'Футбольне взуття', img: '',
     words: ['бутс', 'сороконіжк', 'футзалк', 'football boot', 'football shoe', 'soccer', 'mercurial', 'phantom', 'tiempo', 'streetgato', 'gato'] },
-  { id: 'kaptsi', name: 'Капці', full: 'Капці та сланці', img: 'img/banners/kaptsi.webp',
+  { id: 'kaptsi', name: 'Капці', full: 'Капці та сланці', img: '',
     words: ['капц', 'сланц', 'шльоп', 'тапк', 'slide', 'flip flop', 'clog', 'mule', 'rejuven8', 'mind 001'] },
-  { id: 'krosivky-gore-tex', name: 'Зима · Gore-Tex', full: 'Зимові кросівки Gore-Tex', img: 'img/banners/zyma.webp',
+  { id: 'krosivky-gore-tex', name: 'Зима · Gore-Tex', full: 'Зимові кросівки Gore-Tex', img: '',
     words: ['gore tex', 'goretex', 'gtx', 'гортекс', 'waterproof', 'weatherproof', 'winterized', 'winter boot', 'sneakerboot', 'зимов', 'утеплен'] },
-  { id: 'dytiache-vzuttia', name: 'Дитячі', full: 'Дитяче взуття', img: 'img/banners/dytiachi.webp',
+  { id: 'dytiache-vzuttia', name: 'Дитячі', full: 'Дитяче взуття', img: '',
     words: ['дитяч', 'підлітк', 'kids', 'kid', 'youth', 'toddler', 'baby', 'junior', 'jr', 'gs', 'ps', 'td'] }
 ];
 
