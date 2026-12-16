@@ -190,6 +190,33 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
   .bn:hover img{transform:scale(1.05)}
 }
 .bn:focus-visible{outline-offset:-4px}
+/* банер, товари якого зараз у каталозі нижче */
+.bn.is-on{background:var(--ink);color:#fff}
+#bnTop .bn.is-on:not(.bn--pic){background:var(--acc)}
+.bn.is-on .bn__t small{color:rgba(255,255,255,.75)}
+.bn.is-on .bn__go{background:var(--acc);color:#fff;transform:rotate(90deg)}
+#bnTop .bn.is-on:not(.bn--pic) .bn__go{background:#fff;color:var(--acc)}
+.rail a.is-on{color:#fff;border-color:var(--acc)}
+
+/* ---------- вкладки каталогу на телефоні ---------- */
+.cattabs,.catsz{display:none}
+@media (max-width:640px){
+  .cattabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:4px;border-radius:100px;background:var(--grey)}
+  .cattabs::-webkit-scrollbar,.catsz__l::-webkit-scrollbar{display:none}
+  .cattabs button{flex:1 0 auto;display:inline-flex;align-items:baseline;justify-content:center;gap:4px;height:42px;padding:0 8px;border-radius:100px;line-height:42px;font-size:15px;font-weight:500;white-space:nowrap;transition:background .2s,color .2s}
+  .cattabs i{font-style:normal;font-size:11px;font-weight:500;color:var(--mut)}
+  .cattabs .is-sale{color:var(--acc-dk)}
+  .cattabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+  .cattabs button[aria-pressed=true] i{color:rgba(255,255,255,.65)}
+  .cattabs .is-sale[aria-pressed=true]{background:var(--acc)}
+  .cattabs .is-sale[aria-pressed=true] i{color:rgba(255,255,255,.85)}
+  .act.act--tab,.act button[data-drop^="grp:"],.act button[data-drop=sale]{display:none}   /* це вже видно на вкладці */
+  .catsz:not([hidden]){display:flex;align-items:center;gap:12px;margin-top:12px;margin-right:calc(-1*var(--pad))}
+  .catsz>span{flex:none;font-size:14px;color:var(--mut)}
+  .catsz__l{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;padding-right:var(--pad)}
+  .catsz__l button{flex:none;min-width:48px;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px;font-weight:500;transition:background .2s,color .2s,border-color .2s}
+  .catsz__l button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+}
 
 #bnSports{padding:clamp(40px,5.6vw,84px) 0 clamp(44px,6vw,90px)}
 #bnSports .sechead{flex-wrap:nowrap;align-items:center;margin-bottom:clamp(18px,2.2vw,32px)}

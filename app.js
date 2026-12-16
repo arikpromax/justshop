@@ -1121,13 +1121,15 @@
        Немає жодної знижки — плитки немає. Самі товари лишаються й у своїх розділах. */
     const saleN = SHOWN.filter(p => p.old > 0).length;
     $('#rail').innerHTML = (saleN
-      ? `<a class="rail__sale" href="katalog?sale=1">${icon('tag')}<em>${esc(HEAD.sale_title || 'Розпродаж')}</em><i>${saleN}</i></a>`
+      ? `<a class="rail__sale" href="katalog?sale=1" data-pick="sale:1">${icon('tag')}<em>${esc(HEAD.sale_title || 'Розпродаж')}</em><i>${saleN}</i></a>`
       : '') + CATS.map(c => {
       const n = SHOWN.filter(p => p.cat === c.id).length;
-      return `<a href="${catUrl(c.id)}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
+      return `<a href="${catUrl(c.id)}" data-pick="cat:${esc(c.id)}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
     }).join('');
 
     banners();
+    $('#rail').onclick = pickClick;
+    if ($('#bn')) $('#bn').onclick = pickClick;
 
     /* увесь каталог просто на головній, з тими самими фільтрами */
     shop('#shop');
@@ -1155,10 +1157,22 @@
     const d = n % 10, h = n % 100;
     return n + NB + (d === 1 && h !== 11 ? 'модель' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'моделі' : 'моделей');
   };
-  const banner = (b, href, n, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}" href="${href}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
+  const banner = (b, kind, n, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}" href="${catUrl(b.id)}" data-pick="${kind}:${esc(b.id)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
       ${b.img ? `<img src="${esc(b.img)}" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.remove('bn--pic');this.remove()">` : ''}
       <span class="bn__go">${icon('arrow')}</span>
       <span class="bn__t"><b>${esc(b.name)}</b><small>${models(n)}</small></span></a>`;
+  /* Натиснули банер чи розділ на головній — нікуди не переходимо: каталог нижче
+     показує саме ці товари, а сторінка сама з'їжджає до нього (Віталій, 16.12.2026).
+     Посилання лишаються справжніми: відкрити в новій вкладці чи пройтись Google —
+     поведе на сторінку розділу. pick дає каталог — див. shop(). */
+  let pick = null;
+  function pickClick(e) {
+    const a = e.target.closest('[data-pick]');
+    if (!a || !pick || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const [k, v] = a.dataset.pick.split(':');
+    pick(k === 'sale' ? { sale: true } : { [k]: [v] });
+  }
   let bnPos = 0;              // місце стрічки — щоб після оновлення даних вона не стрибала на початок
 
   function banners() {
@@ -1168,11 +1182,11 @@
       .map(g => [g, SHOWN.filter(p => groupOf(p.cat) === g.id).length]).filter(x => x[1]);
     const sports = CFG.sportsOn === false ? [] : SPORTS
       .map(s => [s, SHOWN.filter(p => sportsOf(p).includes(s.id)).length]).filter(x => x[1]);
-    $('#bnGroups').innerHTML = groups.map(([g, n]) => banner(g, catUrl(g.id), n)).join('');
+    $('#bnGroups').innerHTML = groups.map(([g, n]) => banner(g, 'grp', n)).join('');
     $('#bnTop').hidden = !groups.length;
     $('#bnSports').hidden = !sports.length;
     box.hidden = !groups.length && !sports.length;
-    if (sports.length) runner($('#bnRun'), copy => sports.map(([s, n]) => banner(s, catUrl(s.id), n, copy)).join(''));
+    if (sports.length) runner($('#bnRun'), copy => sports.map(([s, n]) => banner(s, 'sport', n, copy)).join(''));
   }
 
   /* Стрічка сама повільно пливе по колу. Зупиняється, поки на ній мишка чи
@@ -1282,32 +1296,36 @@
 
     /* Усі фільтри — в адресі сторінки: після «Оновити» чи «Назад» лишаються
        ті самі, і посиланням можна поділитися вже з фільтрами. */
-    const url = new URL(location.href);
-    const param = k => (url.searchParams.get(k) || '').split(',').filter(Boolean);
-    const sortIn = url.searchParams.get('sort');
-    const own = k => (url.searchParams.has(k) ? param(k) : (document.body.dataset[k] ? [document.body.dataset[k]] : []));
-    const st = {
-      q: url.searchParams.get('q') || '',
-      // розділ — з адреси, а на готовій сторінці розділу (c/vzuttia/) — з неї самої
-      cat: own('cat'),
-      sport: own('sport'),      // взуття за призначенням: c/bihovi-krosivky/
-      grp: own('grp'),          // великий банер з кількох розділів: c/odiah/
-      brand: param('brand'), size: param('size'),
-      min: (url.searchParams.get('min') || '').replace(/\D/g, ''),
-      max: (url.searchParams.get('max') || '').replace(/\D/g, ''),
-      // «Розпродаж» — лише товари зі знижкою; без іншого сортування — спершу найбільша знижка
-      sale: url.searchParams.get('sale') === '1',
-      sort: ['asc', 'desc', 'sale'].indexOf(sortIn) > -1 ? sortIn : (url.searchParams.get('sale') === '1' ? 'sale' : 'pop'),
-      view: url.searchParams.get('view') === 'list' ? 'list' : 'grid'
+    const fromUrl = () => {
+      const url = new URL(location.href);
+      const param = k => (url.searchParams.get(k) || '').split(',').filter(Boolean);
+      const sortIn = url.searchParams.get('sort');
+      const own = k => (url.searchParams.has(k) ? param(k) : (document.body.dataset[k] ? [document.body.dataset[k]] : []));
+      const r = {
+        q: url.searchParams.get('q') || '',
+        // розділ — з адреси, а на готовій сторінці розділу (c/vzuttia/) — з неї самої
+        cat: own('cat'),
+        sport: own('sport'),      // взуття за призначенням: c/bihovi-krosivky/
+        grp: own('grp'),          // великий банер з кількох розділів: c/odiah/
+        brand: param('brand'), size: param('size'),
+        min: (url.searchParams.get('min') || '').replace(/\D/g, ''),
+        max: (url.searchParams.get('max') || '').replace(/\D/g, ''),
+        // «Розпродаж» — лише товари зі знижкою; без іншого сортування — спершу найбільша знижка
+        sale: url.searchParams.get('sale') === '1',
+        sort: ['asc', 'desc', 'sale'].indexOf(sortIn) > -1 ? sortIn : (url.searchParams.get('sale') === '1' ? 'sale' : 'pop'),
+        view: url.searchParams.get('view') === 'list' ? 'list' : 'grid'
+      };
+      /* Сторінки розділу ще немає (щойно додали в адмінці) — 404.html веде на
+         katalog?cat=<код>, не знаючи, що це за розділ. Розкладаємо тут. */
+      r.cat = r.cat.filter(id => {
+        if (CATS.some(c => c.id === id)) return true;
+        if (SPORTS.some(s => s.id === id)) { r.sport.push(id); return false; }
+        if (GROUPS.some(g => g.id === id)) { r.grp.push(id); return false; }
+        return true;
+      });
+      return r;
     };
-    /* Сторінки розділу ще немає (щойно додали в адмінці) — 404.html веде на
-       katalog?cat=<код>, не знаючи, що це за розділ. Розкладаємо тут. */
-    st.cat = st.cat.filter(id => {
-      if (CATS.some(c => c.id === id)) return true;
-      if (SPORTS.some(s => s.id === id)) { st.sport.push(id); return false; }
-      if (GROUPS.some(g => g.id === id)) { st.grp.push(id); return false; }
-      return true;
-    });
+    const st = fromUrl();
     const BRANDS = Array.from(new Set(SHOWN.map(p => p.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'uk'));
     /* Взуттєві 44 упереміш з одяговими L читаються як каша, тому розміри
        стоять групами. Порожні групи не виводяться. */
@@ -1321,6 +1339,8 @@
     }).join('');
 
     root.innerHTML = `
+      <div class="cattabs" id="catTabs" role="group" aria-label="Розділ каталогу"></div>
+      <div class="catsz" id="catSz" hidden><span>Розмір</span><div class="catsz__l" id="catSzL"></div></div>
       <div class="catbar">
         <button class="btn btn--sm btn--gh" type="button" id="fltToggle" aria-expanded="false">${icon('filter')}Фільтри<b id="fltN"></b></button>
         <span class="mono" id="cnt"></span>
@@ -1439,6 +1459,95 @@
       if (scrollY > y + 4) scrollTo({ top: Math.max(0, y), behavior: drw.classList.contains('on') ? 'auto' : 'smooth' });
     };
 
+    /* ---- вкладки на телефоні: Взуття, Одяг, Аксесуари, Sale і розміри під ними ---- */
+    const hasSize = (p, x) => p.stock === false || avail(p, x) > 0;
+    const tabNow = () => {
+      if (st.sale) return 'sale';
+      const gs = st.grp.concat(st.sport.length ? ['vzuttia'] : [], st.cat.map(groupOf));
+      return gs.length && gs.every(g => g === gs[0]) ? gs[0] : '';
+    };
+    function tabs() {
+      const now = tabNow();
+      const saleN = SHOWN.filter(p => p.old > 0).length;
+      $('#catTabs').innerHTML = GROUPS
+        .map(g => [g.id, g.name, SHOWN.filter(p => groupOf(p.cat) === g.id).length])
+        .concat([['sale', 'Sale', saleN]]).filter(x => x[2])
+        .map(([id, n, c]) => `<button type="button" data-tab="${esc(id)}" aria-pressed="${id === now}"${id === 'sale' ? ' class="is-sale"' : ''}>${esc(n)}<i>${c}</i></button>`).join('');
+      // розміри — лише ті, що є в обраному розділі; нічого не обрано — рядка немає
+      const pool = !now ? [] : SHOWN.filter(p => (now === 'sale' ? p.old > 0 : groupOf(p.cat) === now)
+        && (!st.cat.length || st.cat.includes(p.cat))
+        && (!st.sport.length || sportsOf(p).some(x => st.sport.includes(x))));
+      const list = Array.from(new Set(pool.flatMap(p => p.sizes.filter(x => hasSize(p, x)))))
+        .filter(x => szGroup(x) < SZ_GROUPS.length - 1).sort(szCmp);
+      const box = $('#catSzL'), at = box.scrollLeft;
+      $('#catSz').hidden = list.length < 2;
+      box.innerHTML = list.map(x => `<button type="button" data-szq="${esc(x)}" aria-pressed="${st.size.includes(x)}">${esc(x)}</button>`).join('');
+      box.scrollLeft = at;
+    }
+    $('#catTabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      const id = b.dataset.tab, off = b.getAttribute('aria-pressed') === 'true';   // ще раз по обраній — знову все
+      st.cat = []; st.sport = []; st.size = [];
+      st.sale = !off && id === 'sale';
+      st.grp = off || id === 'sale' ? [] : [id];
+      st.sort = st.sale ? 'sale' : st.sort === 'sale' ? 'pop' : st.sort;
+      syncUi();
+      apply(true);
+      $('#catSzL').scrollLeft = 0;
+    });
+    $('#catSzL').addEventListener('click', e => {
+      const b = e.target.closest('[data-szq]');
+      if (!b) return;
+      const v = b.dataset.szq;
+      st.size = st.size.includes(v) ? st.size.filter(x => x !== v) : st.size.concat(v);
+      syncUi();
+      apply(true);
+    });
+
+    // галочки, розміри й поля у «Фільтрах» — за теперішнім станом
+    function syncUi() {
+      $$('#flt input[data-k]').forEach(i => { i.checked = st[i.dataset.k].includes(i.value); });
+      $('#fltSale').checked = st.sale;
+      $$('#flt [data-sz]').forEach(i => i.setAttribute('aria-pressed', String(st.size.includes(i.dataset.sz))));
+      $('#pMin').value = st.min; $('#pMax').value = st.max; q.value = st.q;
+      $('#sort').value = st.sort;
+    }
+    // назва того, що показано: розділ, призначення, великий банер чи розпродаж
+    const headName = () => {
+      if (st.sale) return HEAD.sale_title || 'Розпродаж';
+      const n = st.cat.length + st.sport.length + st.grp.length;
+      if (n !== 1) return '';
+      return st.cat.length ? catName(st.cat[0]) : st.sport.length ? sportFull(st.sport[0]) : groupName(st.grp[0]);
+    };
+
+    /* Головна: банер чи розділ угорі — показати ці товари в каталозі й з'їхати до нього */
+    const toCatalog = () => {
+      const h = root.closest('section').querySelector('h2') || root;
+      const hdr = $('#hdr');
+      scrollTo({
+        top: Math.max(0, h.getBoundingClientRect().top + scrollY - (hdr ? hdr.offsetHeight : 0) - 22),
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      });
+    };
+    pick = page !== 'index' ? null : o => {
+      /* Новий крок в історії: «Назад» повертає до банерів, а не виводить із сайту */
+      keepScroll();
+      try { history.pushState(null, '', location.href); } catch (e) {}
+      Object.assign(st, { q: '', sale: false, cat: [], sport: [], grp: [], brand: [], size: [], min: '', max: '', sort: 'pop' }, o);
+      if (st.sale) st.sort = 'sale';
+      syncUi();
+      apply(true);
+      $('#catSzL').scrollLeft = 0;
+      toCatalog();
+    };
+    if (page === 'index') watch(window, 'popstate', () => {
+      Object.assign(st, fromUrl());
+      syncUi();
+      apply();
+      scrollTo(0, readSaved().y);
+    });
+
     // user — людина сама щось змінила: показуємо з першої порції й підіймаємо до списку
     function apply(user) {
       let list = SHOWN.slice();
@@ -1449,7 +1558,8 @@
       if (st.sport.length) list = list.filter(p => sportsOf(p).some(x => st.sport.includes(x)));
       if (st.grp.length) list = list.filter(p => st.grp.includes(groupOf(p.cat)));
       if (st.brand.length) list = list.filter(p => st.brand.includes(p.brand));
-      if (st.size.length) list = list.filter(p => p.sizes.some(x => st.size.includes(x)));
+      // саме цей розмір є на складі, а не просто вказаний у картці; річ «під запит» возять у будь-якому
+      if (st.size.length) list = list.filter(p => p.sizes.some(x => st.size.includes(x) && hasSize(p, x)));
       if (st.min) list = list.filter(p => p.price >= +st.min);
       if (st.max) list = list.filter(p => p.price <= +st.max);
 
@@ -1504,20 +1614,26 @@
       $('#act').innerHTML = chipsArr.length
         ? chipsArr.map(([k, n]) => `<button type="button" data-drop="${esc(k)}">${esc(n)}${icon('close')}</button>`).join('') + '<button type="button" data-drop="all">Скинути все</button>'
         : '';
+      // обрано лише вкладку — на телефоні рядок міток зайвий: вкладка й так підсвічена
+      $('#act').classList.toggle('act--tab', chipsArr.length > 0 && chipsArr.every(x => /^(grp:|sale$)/.test(x[0])));
       $('#fltN').textContent = chipsArr.length || '';
 
       const u = new URL(location.href);
       u.search = '';
       if (st.q) u.searchParams.set('q', st.q);
       if (st.sale) u.searchParams.set('sale', '1');
-      // на сторінці каталогу заголовок «Розпродаж», коли показано саме його
+      // заголовок сторінки — за тим, що справді показано
       const ds = document.body.dataset;
-      const kh = !ds.cat && !ds.sport && !ds.grp && page === 'katalog' && $('.page__h h1');
-      if (kh) {
-        kh.textContent = st.sale ? (HEAD.sale_title || 'Розпродаж')
-          : st.sport.length === 1 && !st.cat.length && !st.grp.length ? sportFull(st.sport[0])
-            : st.grp.length === 1 && !st.cat.length && !st.sport.length ? groupName(st.grp[0]) : 'Каталог';
+      const kh = page === 'katalog' && $('.page__h h1');
+      if (kh) kh.textContent = headName() || 'Каталог';
+      // на головній — заголовок каталогу й позначка на банері, який зараз відкрито
+      if (page === 'index') {
+        const h2 = root.closest('section').querySelector('h2');
+        if (h2) { if (headName()) h2.textContent = headName(); else h2.innerHTML = HEAD.catalog_title || 'Каталог'; }
+        const on = st.sale ? ['sale:1'] : st.grp.map(x => 'grp:' + x).concat(st.sport.map(x => 'sport:' + x), st.cat.map(x => 'cat:' + x));
+        $$('[data-pick]').forEach(a => a.classList.toggle('is-on', on.includes(a.dataset.pick)));
       }
+      tabs();
       /* На сторінці розділу її власний розділ в адресу не пишемо; а якщо
          людина зняла його — пишемо порожній, інакше після «Оновити»
          розділ повернувся б зі сторінки. */
@@ -1528,12 +1644,6 @@
         if (st[k].length && !isOwn[k]) u.searchParams.set(k, st[k].join(','));
         else if (!st[k].length && mine) u.searchParams.set(k, '');
       });
-      // заголовок сторінки розділу — за тим, що справді показано
-      const h1 = (ds.cat || ds.sport || ds.grp) && $('.page__h h1');
-      if (h1) {
-        h1.textContent = isOwn.cat ? catName(ds.cat) : isOwn.sport ? sportFull(ds.sport)
-          : isOwn.grp ? groupName(ds.grp) : 'Каталог';
-      }
       if (st.brand.length) u.searchParams.set('brand', st.brand.join(','));
       if (st.size.length) u.searchParams.set('size', st.size.join(','));
       if (st.min) u.searchParams.set('min', st.min);
