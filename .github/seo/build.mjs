@@ -27,6 +27,11 @@ const DB = 'https://ortiatyxntdikaldepbp.supabase.co/rest/v1';
 const KEY = 'sb_publishable_UW1Z8ukEU1XWVCdQxIGkDw_firK4hpO';   // той самий публічний ключ, що в platform.js
 const SITE_ID = 106;
 
+/* Розділи за призначенням (Біг, Футбол…) і три великі банери — ті самі дані й та
+   сама функція поділу, що на сайті: беремо їх просто з data.js, щоб не розійшлись. */
+const { GROUPS, SPORTS, sportsOf, groupOf } = new Function(
+  fs.readFileSync(path.join(ROOT, 'data.js'), 'utf8') + '\nreturn { GROUPS, SPORTS, sportsOf, groupOf };')();
+
 const get = async q => {
   const r = await fetch(DB + q, { headers: { apikey: KEY } });
   if (!r.ok) throw new Error(q + ' → ' + r.status);
@@ -120,6 +125,22 @@ async function main() {
   const products = items.filter(r => r.collection === 'products');
   const cats = items.filter(r => r.collection === 'cats')
     .map(r => ({ key: (r.extra && r.extra.catkey) || 'c' + r.id, name: r.title }));
+  // банери з адмінки — як у platform.js: немає в базі — лишається те, що в data.js
+  for (const r of items.filter(x => x.collection === 'groups')) {
+    const g = GROUPS.find(x => x.id === (r.extra || {}).key);
+    if (g && String(r.title || '').trim()) g.name = r.title.trim();
+  }
+  const sportRows = items.filter(r => r.collection === 'sports');
+  if (sportRows.length) {
+    SPORTS.splice(0, SPORTS.length, ...sportRows.map(r => {
+      const x = r.extra || {};
+      return {
+        id: x.key || 's' + r.id, name: r.title, full: String(x.full || '').trim() || r.title,
+        rest: x.rest === true || x.rest === 'true',
+        words: String(x.words || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean)
+      };
+    }));
+  }
   if (!products.length) throw new Error('база не віддала жодного товару — нічого не змінюю');
   const before = fs.existsSync(path.join(ROOT, 'p')) ? fs.readdirSync(path.join(ROOT, 'p')).filter(f => f.endsWith('.html')).length : 0;
   if (before && products.length < before * 0.5) {
@@ -157,6 +178,7 @@ async function main() {
     const dir = r.id + (slug ? '-' + slug : '');
     return {
       id: r.id, dir, label, brand, sku: String(x.sku || '').replace(/__/g, ' + '), cat: x.cat || '', old,
+      sports: sportsOf({ cat: x.cat || '', name, kind: String(x.kind || ''), sports: String(x.sports || '').split('\n').map(s => s.trim()).filter(Boolean) }),
       gender: String(x.gender || ''), kids: /дитяч/i.test(name),
       desc: String(r.text || '').trim(), photos, sizes, inStock, low, high,
       url: `${SITE}/p/${dir}/`
@@ -240,11 +262,16 @@ async function main() {
   const keepC = new Set();
   const live = P.filter(p => p.inStock);
   const usedCats = [];
-  for (const c of cats) {
-    const list = live.filter(p => p.cat === c.key);
+  // attr — яким фільтром відкривається сторінка: розділ каталогу, призначення чи великий банер
+  const sections = cats.map(c => ({ ...c, attr: 'cat', has: p => p.cat === c.key }))
+    .concat(SPORTS.map(s => ({ key: s.id, name: s.full, attr: 'sport', has: p => p.sports.includes(s.id) })))
+    .concat(GROUPS.map(g => ({ key: g.id, name: g.name, attr: 'grp', has: p => groupOf(p.cat) === g.id })));
+  for (const c of sections) {
+    if (keepC.has(c.key) || !/^[A-Za-z0-9_-]+$/.test(c.key)) continue;   // «Взуття» й «Аксесуари» вже є як розділи
+    const list = live.filter(c.has);
     if (!list.length) continue;
     usedCats.push(c);
-    const brands = [...new Set(list.map(p => p.brand).filter(Boolean))].slice(0, 5);
+    const brands = [...new Set(list.map(p => tidyBrand(p.brand)).filter(Boolean))].slice(0, 5);
     const from = Math.min(...list.map(p => p.low));
     const url = `${SITE}/c/${c.key}/`;
     const title = `${c.name} — оригінал з Європи${brands.length ? ': ' + brands.slice(0, 3).join(', ') : ''} | Just shop`;
@@ -262,7 +289,7 @@ async function main() {
       })
     ].join('\n');
     let html = head(katalog, { title, desc, url, image: list[0].photos[0], type: 'website', extra });
-    html = swap(html, '<body data-page="katalog">', `<body data-page="katalog" data-cat="${esc(c.key)}">`, 'body');
+    html = swap(html, '<body data-page="katalog">', `<body data-page="katalog" data-${c.attr}="${esc(c.key)}">`, 'body');
     html = swap(html, '<h1 class="dsp h-lg">Каталог</h1>', `<h1 class="dsp h-lg">${esc(c.name)}</h1>`, 'h1');
     const links = `<ul>${list.map(p => `<li><a href="p/${p.dir}/">${esc(p.label)}</a> — ${esc(p.low === p.high ? money(p.low) : 'від ' + money(p.low))}</li>`).join('')}</ul>`;
     html = swap(html, '<div id="shop"></div>', `<div id="shop">${links}</div>`, '#shop');

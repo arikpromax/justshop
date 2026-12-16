@@ -16,6 +16,7 @@ on:
       - "tovar.html"
       - "katalog.html"
       - "app.js"
+      - "data.js"
       - ".github/seo/**"
       - ".github/workflows/seo.yml"
 

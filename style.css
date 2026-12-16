@@ -162,6 +162,63 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .rail a.rail__sale .ic{opacity:1}
 .rail a.rail__sale i{opacity:.8}
 
+/* ---------- банери на головній ----------
+   Три великі — на темному, продовжують перший екран; стрічка взуття — на
+   світлому. Без фото банер білий, з фото — знімок із затемненням знизу. */
+.bnsec{position:relative;margin-top:-1px;background:var(--grey)}   /* −1px: без світлої щілини під стрічкою категорій */
+#bnTop{position:relative;z-index:0;padding-block:clamp(16px,1.7vw,24px)}
+#bnTop::before{content:"";position:absolute;z-index:-1;inset:0 -50vw;background:var(--ink)}
+.bnsec{overflow:hidden}
+.bn3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:clamp(10px,1.15vw,16px)}
+.bn{position:relative;display:flex;align-items:flex-end;overflow:hidden;isolation:isolate;background:#fff;color:var(--tx);border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background .35s var(--ease),color .35s var(--ease),transform .35s var(--ease)}
+.bn3 .bn{height:clamp(150px,17.5vw,268px)}
+.bn img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .8s var(--ease)}
+.bn--pic{color:#fff;background:var(--ink-2)}
+.bn--pic::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,.06) 30%,rgba(11,11,12,.78) 100%)}
+.bn__t{display:block;min-width:0;padding:clamp(14px,1.5vw,24px)}
+.bn__t b{display:block;font-family:var(--dsp);font-weight:800;font-stretch:112%;text-transform:uppercase;letter-spacing:-.022em;line-height:1;font-size:clamp(20px,2.3vw,34px)}
+.bn__t small{display:block;margin-top:8px;font-size:14px;line-height:1.2;color:var(--mut);transition:color .35s var(--ease)}
+.bn--pic .bn__t small{color:rgba(255,255,255,.8)}
+.bn__go{position:absolute;top:clamp(10px,1vw,16px);right:clamp(10px,1vw,16px);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--grey);font-size:18px;transition:background .25s var(--ease),color .25s var(--ease),transform .35s var(--ease)}
+.bn--pic .bn__go{background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+@media (hover:hover){
+  .bn:hover{background:var(--ink);color:#fff}
+  .bnsec #bnTop .bn:not(.bn--pic):hover{background:var(--acc)}
+  .bn:hover .bn__t small{color:rgba(255,255,255,.72)}
+  .bn:hover .bn__go{background:var(--acc);color:#fff;transform:rotate(-45deg)}
+  #bnTop .bn:not(.bn--pic):hover .bn__go{background:#fff;color:var(--acc)}
+  .bn:hover img{transform:scale(1.05)}
+}
+.bn:focus-visible{outline-offset:-4px}
+
+#bnSports{padding:clamp(40px,5.6vw,84px) 0 clamp(44px,6vw,90px)}
+#bnSports .sechead{flex-wrap:nowrap;align-items:center;margin-bottom:clamp(18px,2.2vw,32px)}
+.bnnav{display:flex;gap:8px;flex:none}
+.bnnav__b{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#fff;transition:background .2s,color .2s}
+.bnnav__b svg{width:20px;height:20px}
+.bnnav__b--l svg{transform:scaleX(-1)}
+.bnnav__b:hover{background:var(--ink);color:#fff}
+/* стрічка на всю ширину екрана; по краях тане */
+.bnrun{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--pad),#000 calc(100% - var(--pad)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--pad),#000 calc(100% - var(--pad)),transparent 100%)}
+.bnrun::-webkit-scrollbar{display:none}
+.bnrun.is-drag{cursor:grabbing}
+.bnrun.is-drag .bn{pointer-events:none}
+.bnset{display:flex;gap:12px;flex:none}
+.bnrun .bn{flex:none;width:clamp(186px,18.8vw,290px);aspect-ratio:3/4}
+.bnrun .bn__t b{font-size:clamp(18px,1.65vw,25px)}
+@media (max-width:640px){
+  .bn3{grid-template-columns:1fr 1fr}
+  .bn3 .bn{height:132px}
+  .bn3 .bn:first-child:nth-last-child(odd){grid-column:1/-1}
+  .bn__t b{font-size:19px}
+  .bn__t small{margin-top:6px;font-size:13px}
+  .bn__go{width:32px;height:32px;font-size:15px}
+  .bnnav{display:none}
+  .bnrun{gap:10px;-webkit-mask-image:none;mask-image:none}
+  .bnset{gap:10px}
+  .bnrun .bn{width:58vw;max-width:230px}
+}
+
 /* ---------- секції ---------- */
 .sec{padding:clamp(52px,8vw,110px) 0}
 .sec--flat{padding-top:clamp(34px,5vw,60px)}
@@ -517,9 +574,9 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
      інша сторінка. */
   .nav{display:flex;position:fixed;top:0;right:0;bottom:0;left:auto;width:min(320px,78vw);z-index:90;
        flex-direction:column;gap:0;background:var(--paper);padding:76px var(--pad) 18px;
-       transform:translateX(101%);transition:transform .3s var(--ease);box-shadow:0 0 60px rgba(0,0,0,.18)}
+       transform:translateX(101%);transition:transform .3s var(--ease);}
   .hdr--dark .nav{background:var(--ink)}
-  .nav.on{transform:none}
+  .nav.on{transform:none;box-shadow:0 0 60px rgba(0,0,0,.18)}   /* тінь лише у відкритого меню: закрите кидало її на правий край екрана */
   .nav a{padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}
   .hdr--dark .nav a{border-color:var(--line-dk)}
   .burger{display:grid}
@@ -604,7 +661,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .catq:focus{outline:none;border-color:var(--ink)}
 @media (max-width:640px){
   .catbar__r{width:100%;margin-left:0}
-  .catq{flex:1;width:auto}
+  .catq{flex:1;width:auto;min-width:0}   /* без min-width сторінка на телефоні була ширша за екран */
   /* На телефоні смуга розкладається у два ряди й разом із шапкою займає
      чверть екрана. Там лишаємо її на місці — простір важливіший. */
   .catbar{position:static}

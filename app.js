@@ -31,6 +31,9 @@
   const page = document.body.dataset.page || '';
   const byId = id => PRODUCTS.find(p => p.id === id);
   const catName = id => (CATS.find(c => c.id === id) || {}).name || '';
+  const sportName = id => (SPORTS.find(s => s.id === id) || {}).name || '';
+  const sportFull = id => (SPORTS.find(s => s.id === id) || {}).full || '';
+  const groupName = id => (GROUPS.find(g => g.id === id) || {}).name || '';
 
   /* Лічильник Google Analytics (G-GHY3JJMR9Z у <head>), згодом до нього підключиться Google Ads.
      Перегляд товару, кошик, оформлення й покупка з сумою — щоб реклама вчилась на
@@ -1124,6 +1127,8 @@
       return `<a href="${catUrl(c.id)}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
     }).join('');
 
+    banners();
+
     /* увесь каталог просто на головній, з тими самими фільтрами */
     shop('#shop');
 
@@ -1139,6 +1144,124 @@
     $('#faq').innerHTML = FAQ.map(f => `<details><summary>${esc(f.q)}${icon('chev')}</summary><p>${esc(f.a)}</p></details>`).join('');
     $('#faq').closest('section').hidden = !FAQ.length;
 
+  }
+
+  /* ===========================================================
+     БАНЕРИ НА ГОЛОВНІЙ: три великі (взуття, одяг, аксесуари) і стрічка
+     взуття за призначенням. Порожній розділ не показуємо. Без фото банер
+     білий; фото додають в адмінці («Банери на головній»).
+     =========================================================== */
+  const models = n => {
+    const d = n % 10, h = n % 100;
+    return n + NB + (d === 1 && h !== 11 ? 'модель' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'моделі' : 'моделей');
+  };
+  const banner = (b, href, n, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}" href="${href}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
+      ${b.img ? `<img src="${esc(b.img)}" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.remove('bn--pic');this.remove()">` : ''}
+      <span class="bn__go">${icon('arrow')}</span>
+      <span class="bn__t"><b>${esc(b.name)}</b><small>${models(n)}</small></span></a>`;
+  let bnPos = 0;              // місце стрічки — щоб після оновлення даних вона не стрибала на початок
+
+  function banners() {
+    const box = $('#bn');
+    if (!box) return;
+    const groups = CFG.groupsOn === false ? [] : GROUPS
+      .map(g => [g, SHOWN.filter(p => groupOf(p.cat) === g.id).length]).filter(x => x[1]);
+    const sports = CFG.sportsOn === false ? [] : SPORTS
+      .map(s => [s, SHOWN.filter(p => sportsOf(p).includes(s.id)).length]).filter(x => x[1]);
+    $('#bnGroups').innerHTML = groups.map(([g, n]) => banner(g, catUrl(g.id), n)).join('');
+    $('#bnTop').hidden = !groups.length;
+    $('#bnSports').hidden = !sports.length;
+    box.hidden = !groups.length && !sports.length;
+    if (sports.length) runner($('#bnRun'), copy => sports.map(([s, n]) => banner(s, catUrl(s.id), n, copy)).join(''));
+  }
+
+  /* Стрічка сама повільно пливе по колу. Зупиняється, поки на ній мишка чи
+     палець; її можна гортати — пальцем, коліщатком, мишкою або стрілками.
+     Це звичайна прокрутка, а не підміна: на телефоні відчувається як рідна.
+     Коло — з кількох копій набору: дійшли до кінця копії — непомітно
+     повертаємось на такий самий кадр. */
+  function runner(run, html) {
+    run.innerHTML = `<div class="bnset">${html(false)}</div>`;
+    const one = run.firstElementChild;
+    const gap = () => parseFloat(getComputedStyle(run).columnGap) || 0;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let step = 0;
+    const fill = () => {
+      step = one.offsetWidth + gap();
+      if (!one.offsetWidth) return;
+      const need = Math.ceil(run.clientWidth / step) + 2;
+      while (run.children.length < need) {
+        const c = document.createElement('div');
+        c.className = 'bnset';
+        c.innerHTML = html(true);
+        run.appendChild(c);
+      }
+    };
+    fill();
+    const wrap = () => {
+      if (!step) return;
+      if (run.scrollLeft >= step * 2) run.scrollLeft -= step;
+      else if (run.scrollLeft < 1) run.scrollLeft += step;
+    };
+    // перший банер стає рівно під заголовком, а не впритул до краю екрана
+    const h = $('#bnSports h2');
+    run.scrollLeft = bnPos || step - (h ? Math.max(0, h.getBoundingClientRect().left) : 0);
+    wrap();
+
+    let over = false, until = 0, pos = run.scrollLeft, last = 0, raf = 0, seen = true;
+    const pause = ms => { until = Math.max(until, performance.now() + ms); };
+    const tick = t => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(64, t - last); last = t;
+      bnPos = run.scrollLeft;
+      if (over || !seen || still || t < until) { pos = run.scrollLeft; return; }
+      if (Math.abs(run.scrollLeft - pos) > 2) pos = run.scrollLeft;   // людина щойно гортала
+      pos += dt * 0.032;                                               // 32 пікселі за секунду
+      if (pos >= step * 2) pos -= step;
+      run.scrollLeft = pos;
+    };
+    raf = requestAnimationFrame(tick);
+    held.push(() => cancelAnimationFrame(raf));
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; });
+      io.observe(run);
+      held.push(() => io.disconnect());
+    }
+    watch(run, 'pointerenter', e => { if (e.pointerType === 'mouse') over = true; });
+    watch(run, 'pointerleave', () => { over = false; });
+    watch(run, 'focusin', () => pause(6000));
+    watch(run, 'touchstart', () => pause(60000), { passive: true });
+    const lift = () => { until = performance.now() + 2500; };
+    watch(run, 'touchend', lift, { passive: true });
+    watch(run, 'touchcancel', lift, { passive: true });
+    // догортали пальцем чи коліщатком до краю кола — повертаємось на такий самий кадр
+    let idle = 0;
+    watch(run, 'scroll', () => { clearTimeout(idle); idle = setTimeout(() => { if (!drag) wrap(); }, 140); }, { passive: true });
+    watch(window, 'resize', () => { fill(); wrap(); });
+
+    /* мишкою можна тягнути; потягнули — посилання не відкриваємо */
+    let drag = null, moved = false;
+    watch(run, 'pointerdown', e => {
+      moved = false;
+      if (e.pointerType !== 'mouse' || e.button) return;
+      wrap();
+      drag = { x: e.clientX, at: run.scrollLeft };
+    });
+    watch(window, 'pointermove', e => {
+      if (!drag) return;
+      const d = e.clientX - drag.x;
+      if (Math.abs(d) > 5) { moved = true; run.classList.add('is-drag'); }
+      if (moved) run.scrollLeft = drag.at - d;
+    });
+    watch(window, 'pointerup', () => { if (!drag) return; drag = null; run.classList.remove('is-drag'); wrap(); });
+    watch(run, 'click', e => { if (moved) { e.preventDefault(); moved = false; } }, true);
+    $$('[data-bn]').forEach(b => {
+      b.onclick = () => {
+        pause(5000);
+        const w = (one.firstElementChild ? one.firstElementChild.offsetWidth : 240) + gap();
+        run.scrollBy({ left: Number(b.dataset.bn) * w * (innerWidth > 900 ? 2 : 1), behavior: still ? 'auto' : 'smooth' });
+      };
+    });
   }
 
   /* ===========================================================
@@ -1162,10 +1285,13 @@
     const url = new URL(location.href);
     const param = k => (url.searchParams.get(k) || '').split(',').filter(Boolean);
     const sortIn = url.searchParams.get('sort');
+    const own = k => (url.searchParams.has(k) ? param(k) : (document.body.dataset[k] ? [document.body.dataset[k]] : []));
     const st = {
       q: url.searchParams.get('q') || '',
-      // розділ — з адреси, а на готовій сторінці розділу (c/vzuttia.html) — з неї самої
-      cat: url.searchParams.has('cat') ? param('cat') : (document.body.dataset.cat ? [document.body.dataset.cat] : []),
+      // розділ — з адреси, а на готовій сторінці розділу (c/vzuttia/) — з неї самої
+      cat: own('cat'),
+      sport: own('sport'),      // взуття за призначенням: c/bihovi-krosivky/
+      grp: own('grp'),          // великий банер з кількох розділів: c/odiah/
       brand: param('brand'), size: param('size'),
       min: (url.searchParams.get('min') || '').replace(/\D/g, ''),
       max: (url.searchParams.get('max') || '').replace(/\D/g, ''),
@@ -1174,6 +1300,14 @@
       sort: ['asc', 'desc', 'sale'].indexOf(sortIn) > -1 ? sortIn : (url.searchParams.get('sale') === '1' ? 'sale' : 'pop'),
       view: url.searchParams.get('view') === 'list' ? 'list' : 'grid'
     };
+    /* Сторінки розділу ще немає (щойно додали в адмінці) — 404.html веде на
+       katalog?cat=<код>, не знаючи, що це за розділ. Розкладаємо тут. */
+    st.cat = st.cat.filter(id => {
+      if (CATS.some(c => c.id === id)) return true;
+      if (SPORTS.some(s => s.id === id)) { st.sport.push(id); return false; }
+      if (GROUPS.some(g => g.id === id)) { st.grp.push(id); return false; }
+      return true;
+    });
     const BRANDS = Array.from(new Set(SHOWN.map(p => p.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'uk'));
     /* Взуттєві 44 упереміш з одяговими L читаються як каша, тому розміри
        стоять групами. Порожні групи не виводяться. */
@@ -1229,6 +1363,9 @@
             <div class="flt__g"><h3>Категорія</h3><div class="fltlist">
               ${CATS.map(c => `<label><input type="checkbox" data-k="cat" value="${c.id}"${st.cat.includes(c.id) ? ' checked' : ''}>${esc(c.name)}<i>${SHOWN.filter(p => p.cat === c.id).length}</i></label>`).join('')}</div>
             </div>
+            ${SPORTS.some(s => SHOWN.some(p => sportsOf(p).includes(s.id))) ? `<div class="flt__g"><h3>Взуття: призначення</h3><div class="fltlist">
+              ${SPORTS.map(s => [s, SHOWN.filter(p => sportsOf(p).includes(s.id)).length]).filter(x => x[1]).map(([s, n]) => `<label><input type="checkbox" data-k="sport" value="${esc(s.id)}"${st.sport.includes(s.id) ? ' checked' : ''}>${esc(s.name)}<i>${n}</i></label>`).join('')}</div>
+            </div>` : ''}
             <div class="flt__g"><h3>Бренд</h3><div class="fltlist">
               ${BRANDS.map(b => `<label><input type="checkbox" data-k="brand" value="${esc(b)}"${st.brand.includes(b) ? ' checked' : ''}>${esc(b)}<i>${SHOWN.filter(p => p.brand === b).length}</i></label>`).join('')}</div>
             </div>
@@ -1309,6 +1446,8 @@
       if (s) list = list.filter(p => hit(p, s));
       if (st.sale) list = list.filter(p => p.old > 0);
       if (st.cat.length) list = list.filter(p => st.cat.includes(p.cat));
+      if (st.sport.length) list = list.filter(p => sportsOf(p).some(x => st.sport.includes(x)));
+      if (st.grp.length) list = list.filter(p => st.grp.includes(groupOf(p.cat)));
       if (st.brand.length) list = list.filter(p => st.brand.includes(p.brand));
       if (st.size.length) list = list.filter(p => p.sizes.some(x => st.size.includes(x)));
       if (st.min) list = list.filter(p => p.price >= +st.min);
@@ -1355,7 +1494,9 @@
       const chipsArr = [];
       if (st.q) chipsArr.push(['q', '«' + st.q + '»']);
       if (st.sale) chipsArr.push(['sale', HEAD.sale_title || 'Розпродаж']);
+      st.grp.forEach(g => chipsArr.push(['grp:' + g, groupName(g)]));
       st.cat.forEach(c => chipsArr.push(['cat:' + c, catName(c)]));
+      st.sport.forEach(x => chipsArr.push(['sport:' + x, sportName(x)]));
       st.brand.forEach(b => chipsArr.push(['brand:' + b, b]));
       st.size.forEach(x => chipsArr.push(['size:' + x, 'розмір ' + x]));
       if (st.min) chipsArr.push(['min', 'від ' + st.min]);
@@ -1370,18 +1511,29 @@
       if (st.q) u.searchParams.set('q', st.q);
       if (st.sale) u.searchParams.set('sale', '1');
       // на сторінці каталогу заголовок «Розпродаж», коли показано саме його
-      const kh = !document.body.dataset.cat && page === 'katalog' && $('.page__h h1');
-      if (kh) kh.textContent = st.sale ? (HEAD.sale_title || 'Розпродаж') : 'Каталог';
+      const ds = document.body.dataset;
+      const kh = !ds.cat && !ds.sport && !ds.grp && page === 'katalog' && $('.page__h h1');
+      if (kh) {
+        kh.textContent = st.sale ? (HEAD.sale_title || 'Розпродаж')
+          : st.sport.length === 1 && !st.cat.length && !st.grp.length ? sportFull(st.sport[0])
+            : st.grp.length === 1 && !st.cat.length && !st.sport.length ? groupName(st.grp[0]) : 'Каталог';
+      }
       /* На сторінці розділу її власний розділ в адресу не пишемо; а якщо
          людина зняла його — пишемо порожній, інакше після «Оновити»
          розділ повернувся б зі сторінки. */
-      const pageCat = document.body.dataset.cat || '';
-      const ownCat = pageCat && st.cat.length === 1 && st.cat[0] === pageCat;
-      if (st.cat.length && !ownCat) u.searchParams.set('cat', st.cat.join(','));
-      else if (!st.cat.length && pageCat) u.searchParams.set('cat', '');
+      const isOwn = {};
+      ['cat', 'sport', 'grp'].forEach(k => {
+        const mine = ds[k] || '';
+        isOwn[k] = !!mine && st[k].length === 1 && st[k][0] === mine;
+        if (st[k].length && !isOwn[k]) u.searchParams.set(k, st[k].join(','));
+        else if (!st[k].length && mine) u.searchParams.set(k, '');
+      });
       // заголовок сторінки розділу — за тим, що справді показано
-      const h1 = pageCat && $('.page__h h1');
-      if (h1) h1.textContent = ownCat ? catName(pageCat) : 'Каталог';
+      const h1 = (ds.cat || ds.sport || ds.grp) && $('.page__h h1');
+      if (h1) {
+        h1.textContent = isOwn.cat ? catName(ds.cat) : isOwn.sport ? sportFull(ds.sport)
+          : isOwn.grp ? groupName(ds.grp) : 'Каталог';
+      }
       if (st.brand.length) u.searchParams.set('brand', st.brand.join(','));
       if (st.size.length) u.searchParams.set('size', st.size.join(','));
       if (st.min) u.searchParams.set('min', st.min);
@@ -1390,12 +1542,14 @@
       if (st.view === 'list') u.searchParams.set('view', 'list');
       history.replaceState(null, '', u);
       // для Google: один розділ без інших фільтрів — його готова сторінка, інше — загальний каталог
-      const justCat = st.cat.length === 1 && !st.sale && !st.q && !st.brand.length && !st.size.length && !st.min && !st.max && list.length;
-      setCanon(justCat ? SITE_URL + '/' + catUrl(st.cat[0]) : SITE_URL + '/katalog');
+      const sect = st.cat.concat(st.sport, st.grp);
+      const justCat = sect.length === 1 && !st.sale && !st.q && !st.brand.length && !st.size.length && !st.min && !st.max && list.length;
+      // головна лишається сама собою: каталог на ній — лише блок
+      if (page !== 'index') setCanon(justCat ? SITE_URL + '/' + catUrl(sect[0]) : SITE_URL + '/katalog');
     }
 
     function resetAll() {
-      st.q = ''; st.sale = false; st.cat = []; st.brand = []; st.size = []; st.min = ''; st.max = '';
+      st.q = ''; st.sale = false; st.cat = []; st.sport = []; st.grp = []; st.brand = []; st.size = []; st.min = ''; st.max = '';
       $$('#flt input[type=checkbox]').forEach(i => { i.checked = false; });
       $$('#flt [data-sz]').forEach(i => i.setAttribute('aria-pressed', 'false'));
       $('#pMin').value = ''; $('#pMax').value = ''; q.value = '';
@@ -1408,6 +1562,14 @@
       if (!k) return;
       const v = e.target.value;
       st[k] = e.target.checked ? st[k].concat(v) : st[k].filter(x => x !== v);
+      /* Призначення — лише для взуття: «Біг» разом з «Куртками» завжди дав би
+         порожньо. Обрали одне — несумісне з ним знімаємо. */
+      if (e.target.checked && (k === 'sport' || k === 'cat')) {
+        st.grp = [];
+        if (k === 'sport') st.cat = st.cat.filter(c => c === 'vzuttia');
+        else if (v !== 'vzuttia') st.sport = [];
+        $$('#flt input[data-k=cat], #flt input[data-k=sport]').forEach(i => { i.checked = st[i.dataset.k].includes(i.value); });
+      }
       apply(true);
     });
     $('#flt').addEventListener('click', e => {

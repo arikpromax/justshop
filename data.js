@@ -57,6 +57,10 @@ const CFG = {
   // У товару можна задати свою; тут — та, що береться, коли поле порожнє.
   weightDefault: 0.5,
 
+  // Банери на головній: три великі й стрічка взуття. Вимикаються в адмінці.
+  groupsOn: true,
+  sportsOn: true,
+
   freeFrom: 3000                   // безкоштовна доставка від суми, грн (0 — вимкнути)
 };
 
@@ -73,6 +77,63 @@ const CATS = [
   { id: 'shkarpetky', name: 'Шкарпетки',   icon: 'socks' },
   { id: 'aksesuary',  name: 'Аксесуари',   icon: 'cap' }
 ];
+
+/* --------------------------------------------------------------
+   БАНЕРИ НА ГОЛОВНІЙ (16.12.2026). Назви, фото й слова міняються в
+   адмінці («Банери на головній»); тут — те, що показуємо, поки там порожньо.
+
+   GROUPS — три великі під першим екраном. cats — розділи каталогу, що входять;
+            порожньо — усі решта (новий розділ одягу сам потрапить в «Одяг»).
+   SPORTS — стрічка «взуття за призначенням». words — слова, за якими модель
+            потрапляє в розділ; rest — сюди йде все взуття, що не підійшло нікуди.
+            full — заголовок сторінки розділу й назва для Google.
+   Без фото (img) банер білий.
+   -------------------------------------------------------------- */
+const GROUPS = [
+  { id: 'vzuttia',   name: 'Взуття',    cats: ['vzuttia'],   img: '' },
+  { id: 'odiah',     name: 'Одяг',      cats: [],            img: '' },
+  { id: 'aksesuary', name: 'Аксесуари', cats: ['aksesuary'], img: '' }
+];
+
+const SPORTS = [
+  { id: 'krosivky-na-kozhen-den', name: 'На кожен день', full: 'Кросівки на кожен день', rest: true, img: '', words: [] },
+  { id: 'bihovi-krosivky', name: 'Біг', full: 'Бігові кросівки', img: '',
+    words: ['для бігу', 'бігов', 'running shoe', 'racing shoe', 'winflo', 'downshifter', 'pegasus', 'vomero 17', 'vomero 18', 'vomero plus', 'vomero premium', 'vaporfly', 'alphafly', 'zoom fly', 'invincible', 'infinity run', 'revolution', 'journey run', 'cloudmonster', 'cloudeclipse', 'cloudsurfer', 'cloudrunner', 'cloudflow', 'cloudboom', 'cloudstratus', 'cloudswift'] },
+  { id: 'futbolne-vzuttia', name: 'Футбол', full: 'Футбольне взуття', img: '',
+    words: ['бутс', 'сороконіжк', 'футзалк', 'football boot', 'football shoe', 'soccer', 'mercurial', 'phantom', 'tiempo', 'streetgato', 'gato'] },
+  { id: 'kaptsi', name: 'Капці', full: 'Капці та сланці', img: '',
+    words: ['капц', 'сланц', 'шльоп', 'тапк', 'slide', 'flip flop', 'clog', 'mule', 'rejuven8', 'mind 001'] },
+  { id: 'krosivky-gore-tex', name: 'Зима · Gore-Tex', full: 'Зимові кросівки Gore-Tex', img: '',
+    words: ['gore tex', 'goretex', 'gtx', 'гортекс', 'waterproof', 'weatherproof', 'winterized', 'winter boot', 'sneakerboot', 'зимов', 'утеплен'] },
+  { id: 'dytiache-vzuttia', name: 'Дитячі', full: 'Дитяче взуття', img: '',
+    words: ['дитяч', 'підлітк', 'kids', 'kid', 'youth', 'toddler', 'baby', 'junior', 'jr', 'gs', 'ps', 'td'] }
+];
+
+/* У які розділи за призначенням потрапляє товар — список id.
+   Вибрали вручну в картці («Призначення») — так і є, автоматика мовчить.
+   Інакше дивимось на назву й на підпис з сайту бренду (kind: «Men's Road
+   Running Shoes» — його кладе бот, коли шукає фото). Слово від чотирьох літер
+   ловить і закінчення («бутс» → «бутси»), коротке — лише ціле («gtx», «gs»).
+   Цю ж функцію бере .github/seo/build.mjs — сторінки для Google діляться так само. */
+const sportText = s => ' ' + String(s == null ? '' : s).toLowerCase().replace(/['’ʼ`]/g, '').replace(/[^0-9a-zа-яіїєґ]+/g, ' ').trim() + ' ';
+function sportsOf(p) {
+  if (p.cat !== 'vzuttia') return [];
+  const own = (p.sports || []).filter(id => SPORTS.some(s => s.id === id));
+  if (own.length) return own;
+  /* «Older Kids» у підписі Nike не рахуємо: підліткові Dunk чи Cortez магазин продає
+     як жіночі. Дитяче — лише те, що назване дитячим (бот таким назву й дає). */
+  const t = sportText(p.name + ' ' + (p.kind || '').replace(/\bkids?\b/gi, ''));
+  const got = SPORTS.filter(s => !s.rest && s.words.some(w => {
+    const k = sportText(w).trimEnd();
+    return k.length > 1 && t.includes(k.length > 4 ? k : k + ' ');   // у k попереду пробіл
+  })).map(s => s.id);
+  return got.length ? got : SPORTS.filter(s => s.rest).map(s => s.id);
+}
+// до якого з трьох великих банерів належить розділ каталогу
+function groupOf(cat) {
+  const g = GROUPS.find(x => x.cats.includes(cat)) || GROUPS.find(x => !x.cats.length);
+  return g ? g.id : '';
+}
 
 const SIZES_SHOE = ['39', '40', '41', '42', '43', '44', '45'];
 const SIZES_WEAR = ['S', 'M', 'L', 'XL', 'XXL'];
@@ -392,6 +453,7 @@ const HEAD = {
   hero_kick1: 'Just shop · Київ',
   hero_kick2: 'Офіційний партнер <b>ФК «Тростянець»</b> · <b>ФК Rebel Київ</b>',
   sale_title: 'Розпродаж',
+  sports_title: 'Взуття на кожен випадок',
   catalog_title: 'Каталог',
   clubs_kicker: 'Команди',
   clubs_title: 'Екіпіруємо футбольні клуби',

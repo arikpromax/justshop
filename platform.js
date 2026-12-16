@@ -110,6 +110,26 @@
       icon: (r.extra && r.extra.icon) || 'tee'
     })));
 
+    /* банери на головній: три великі й стрічка взуття за призначенням.
+       У великих міняються лише назва й фото — які розділи входять, знає data.js */
+    (by.groups || []).forEach(r => {
+      const g = GROUPS.find(x => x.id === (r.extra || {}).key);
+      if (!g) return;
+      if (String(r.title || '').trim()) g.name = r.title.trim();
+      g.img = r.image_url || '';
+    });
+    swap(SPORTS, (by.sports || []).map(r => {
+      const x = r.extra || {};
+      return {
+        id: x.key || ('s' + r.id),
+        name: r.title,
+        full: String(x.full || '').trim() || r.title,
+        rest: x.rest === true || x.rest === 'true',
+        words: String(x.words || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean),
+        img: r.image_url || ''
+      };
+    }));
+
     /* товари */
     /* Фото з каталогу Nike бот кладе як PNG 1280×1280 — 1–6 МБ кожне, і каталог
        на телефоні вантажився б десятками мегабайтів. Той самий кадр сервер Nike
@@ -141,6 +161,8 @@
         stock: x.stock !== false && x.stock !== 'false',
         weight: Number(String(x.weight || '').replace(',', '.')) || 0,
         sku: String(x.sku || '').trim(),
+        sports: lines(x.sports),                 // «Призначення», вибране вручну
+        kind: String(x.kind || ''),              // підпис з сайту бренду: «Men's Road Running Shoes»
         desc: r.text || ''
       };
     }));
@@ -173,6 +195,9 @@
     put('support_tg', v => { CFG.supportTg = v; });
     // святкове оформлення банера — перемикач в адмінці: "1" увімкнено, порожньо вимкнено
     put('xmas', v => { CFG.xmas = v === '1'; });
+    // банери на головній — увімкнені, поки в адмінці не зняли галочку (порожнє значення)
+    if (T.groups_on != null) CFG.groupsOn = T.groups_on === '1';
+    if (T.sports_on != null) CFG.sportsOn = T.sports_on === '1';
     // рядок, що біжить, угорі сторінки: кожна фраза з нового рядка
     put('ticker', v => { CFG.ticker = String(v).split(/\r?\n/).map(s => s.trim()).filter(Boolean); });
     put('address', v => { CFG.address = v; });
