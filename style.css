@@ -163,27 +163,25 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .rail a.rail__sale i{opacity:.8}
 
 /* ---------- банери на головній ----------
-   Мінімалізм (вибір Віталія, 16.12.2026): чорне тло з легким димом, логотип Just shop
-   і назва маленькими літерами. Конкретних моделей немає — банер не застаріє, коли
+   Мінімалізм (вибір Віталія, 16.12.2026): чорне тло з легким димом, маленький логотип
+   Just shop угорі ліворуч і назва маленькими літерами внизу. Конкретних моделей немає — банер не застаріє, коли
    річ продадуть. Додали фото в адмінці — замість логотипа стане воно. */
 .bnsec{position:relative;margin-top:-1px;background:var(--grey);overflow:hidden}   /* −1px: без світлої щілини під стрічкою категорій */
 #bnTop{position:relative;z-index:0;padding-block:clamp(16px,1.7vw,24px)}
 #bnTop::before{content:"";position:absolute;z-index:-1;inset:0 -50vw;background:var(--ink)}
 .bn3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.15vw,16px)}
-.bn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,1.5vw,22px);overflow:hidden;isolation:isolate;background:#0b0b0c;color:#fff;text-align:center;border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.bn{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:clamp(14px,1.5vw,22px);overflow:hidden;isolation:isolate;background:#0b0b0c;color:#fff;border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .bn::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);transition:box-shadow .25s var(--ease)}
 .bn__bg{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;transition:transform .9s var(--ease),filter .5s var(--ease)}
-.bn__logo{width:54%;height:auto;transition:transform .5s var(--ease)}
-.bn3 .bn{flex-direction:row;gap:clamp(12px,1.5vw,24px);height:clamp(124px,11.6vw,178px)}
-.bn3 .bn__logo{width:auto;height:66%}
-.bn3 .bn__t{text-align:left}
+.bn__logo{position:absolute;top:clamp(10px,1.1vw,16px);left:clamp(10px,1.1vw,16px);width:clamp(56px,5vw,74px);height:auto;transition:transform .5s var(--ease)}   /* маленький, у верхньому лівому куті */
+.bn3 .bn{height:clamp(124px,11.6vw,178px)}
+.bn3 .bn__logo{width:clamp(46px,4.1vw,62px)}
 .bn__t{display:block;min-width:0}
 .bn__t b{display:block;font-family:var(--txt);font-weight:600;text-transform:lowercase;letter-spacing:-.01em;line-height:1.15;font-size:clamp(18px,1.5vw,23px)}
 .bn__t small{display:block;margin-top:5px;font-size:13px;line-height:1.2;color:rgba(255,255,255,.55)}
 /* з фото: знімок на весь банер, назва внизу ліворуч */
 .bn__pic{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .9s var(--ease)}
 .bn--pic .bn__bg,.bn--pic .bn__logo{display:none}
-.bn.bn--pic{flex-direction:row;align-items:flex-end;justify-content:flex-start;text-align:left;padding:clamp(14px,1.5vw,24px)}
 .bn--pic::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,0) 48%,rgba(11,11,12,.62) 100%)}
 .bn--pic .bn__t small{color:rgba(255,255,255,.8)}
 /* стрілка — лише під мишкою і на вибраному */
