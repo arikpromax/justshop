@@ -1516,6 +1516,8 @@
     // назва того, що показано: розділ, призначення, великий банер чи розпродаж
     const headName = () => {
       if (st.sale) return HEAD.sale_title || 'Розпродаж';
+      // «Взуття» разом з одним призначенням — це і є те призначення: «Капці та сланці»
+      if (st.sport.length === 1 && !st.grp.length && st.cat.every(x => x === 'vzuttia')) return sportFull(st.sport[0]);
       const n = st.cat.length + st.sport.length + st.grp.length;
       if (n !== 1) return '';
       return st.cat.length ? catName(st.cat[0]) : st.sport.length ? sportFull(st.sport[0]) : groupName(st.grp[0]);
