@@ -1173,6 +1173,22 @@
     const [k, v] = a.dataset.pick.split(':');
     pick(k === 'sale' ? { sale: true } : { [k]: [v] });
   }
+  /* Вибраний банер стрічки. Поки він вибраний, стрічка не пливе: людина подивилась
+     товари, повернулась угору — і банер там, де вона його натиснула (Ярослав, 16.12.2026).
+     Скинули вибір — знову пливе. */
+  let bnHold = '';
+  function holdStrip(id) {
+    if (id === bnHold) return;
+    bnHold = id;
+    const run = $('#bnRun');
+    if (!id || !run || !run.clientWidth) return;
+    // видно хоча б на дві третини — не рухаємо; інакше (зайшли за посиланням, «Назад» з товару) — на середину
+    const box = run.getBoundingClientRect();
+    const all = $$('[data-pick]', run).filter(a => a.dataset.pick === 'sport:' + id).map(a => a.getBoundingClientRect());
+    if (!all.length || all.some(a => Math.min(a.right, box.right) - Math.max(a.left, box.left) > a.width * 0.66)) return;
+    const mid = box.left + box.width / 2, off = a => a.left + a.width / 2 - mid;
+    run.scrollLeft += off(all.reduce((x, y) => (Math.abs(off(y)) < Math.abs(off(x)) ? y : x)));
+  }
   let bnPos = 0;              // місце стрічки — щоб після оновлення даних вона не стрибала на початок
 
   function banners() {
@@ -1228,7 +1244,7 @@
       raf = requestAnimationFrame(tick);
       const dt = Math.min(64, t - last); last = t;
       bnPos = run.scrollLeft;
-      if (over || !seen || still || t < until) { pos = run.scrollLeft; return; }
+      if (over || bnHold || !seen || still || t < until) { pos = run.scrollLeft; return; }
       if (Math.abs(run.scrollLeft - pos) > 2) pos = run.scrollLeft;   // людина щойно гортала
       pos += dt * 0.032;                                               // 32 пікселі за секунду
       if (pos >= step * 2) pos -= step;
@@ -1641,6 +1657,7 @@
         const on = st.sale ? ['sale:1'] : st.grp.map(x => 'grp:' + x).concat(st.sport.map(x => 'sport:' + x), st.cat.map(x => 'cat:' + x));
         $$('[data-pick]').forEach(a => a.classList.toggle('is-on', on.includes(a.dataset.pick)));
       }
+      if (page === 'index') holdStrip(st.sport.length === 1 ? st.sport[0] : '');
       tabs();
       /* На сторінці розділу її власний розділ в адресу не пишемо; а якщо
          людина зняла його — пишемо порожній, інакше після «Оновити»
