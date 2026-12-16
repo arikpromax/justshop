@@ -1174,13 +1174,19 @@
     if (!a || !pick || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     const [k, v] = a.dataset.pick.split(':');
+    // банер лише блимає рамкою: клацнув — і вона зникла; що вибрано, видно над товарами
+    if (a.classList.contains('bn')) {
+      a.classList.add('is-on');
+      setTimeout(() => a.classList.remove('is-on'), 350);
+      a.blur();
+    }
     pick(k === 'sale' ? { sale: true } : { [k]: [v] });
   }
   /* Вибраний банер стрічки. Натиснули — стрічка завмирає: людина подивилась товари,
-     повернулась угору, і банер там, де вона його натиснула. Постояла 5 секунд на
+     повернулась угору, і банер там, де вона його натиснула. Постояла 2 секунди на
      очах — пливе далі (Ярослав, 16.12.2026). bnResume — коли їй рушати. */
   let bnHold = '', bnResume = 0;
-  const HOLD = 5000;
+  const HOLD = 2000;
   function holdStrip(id) {
     if (id === bnHold) return;
     bnHold = id;
@@ -1659,12 +1665,12 @@
       const kh = page === 'katalog' && $('.page__h h1');
       const whole = s => esc(s).replace(/\S+-\S+/g, m => `<span class="nb">${m}</span>`);
       if (kh) kh.innerHTML = whole(headName() || 'Каталог');
-      // на головній — заголовок каталогу й позначка на банері, який зараз відкрито
+      // на головній — заголовок каталогу й позначка в рядку розділів
       if (page === 'index') {
         const h2 = root.closest('section').querySelector('h2');
         if (h2) { if (headName()) h2.innerHTML = whole(headName()); else h2.innerHTML = HEAD.catalog_title || 'Каталог'; }
         const on = st.sale ? ['sale:1'] : st.grp.map(x => 'grp:' + x).concat(st.sport.map(x => 'sport:' + x), st.cat.map(x => 'cat:' + x));
-        $$('[data-pick]').forEach(a => a.classList.toggle('is-on', on.includes(a.dataset.pick)));
+        $$('#rail [data-pick]').forEach(a => a.classList.toggle('is-on', on.includes(a.dataset.pick)));
       }
       if (page === 'index') holdStrip(st.sport.length === 1 ? st.sport[0] : '');
       tabs();
