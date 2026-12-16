@@ -1176,13 +1176,15 @@
     const [k, v] = a.dataset.pick.split(':');
     pick(k === 'sale' ? { sale: true } : { [k]: [v] });
   }
-  /* Вибраний банер стрічки. Поки він вибраний, стрічка не пливе: людина подивилась
-     товари, повернулась угору — і банер там, де вона його натиснула (Ярослав, 16.12.2026).
-     Скинули вибір — знову пливе. */
-  let bnHold = '';
+  /* Вибраний банер стрічки. Натиснули — стрічка завмирає: людина подивилась товари,
+     повернулась угору, і банер там, де вона його натиснула. Постояла 5 секунд на
+     очах — пливе далі (Ярослав, 16.12.2026). bnResume — коли їй рушати. */
+  let bnHold = '', bnResume = 0;
+  const HOLD = 5000;
   function holdStrip(id) {
     if (id === bnHold) return;
     bnHold = id;
+    bnResume = id ? performance.now() + HOLD : 0;
     const run = $('#bnRun');
     if (!id || !run || !run.clientWidth) return;
     // видно хоча б на дві третини — не рухаємо; інакше (зайшли за посиланням, «Назад» з товару) — на середину
@@ -1247,7 +1249,7 @@
       raf = requestAnimationFrame(tick);
       const dt = Math.min(64, t - last); last = t;
       bnPos = run.scrollLeft;
-      if (over || bnHold || !seen || still || t < until) { pos = run.scrollLeft; return; }
+      if (over || !seen || still || t < until || t < bnResume) { pos = run.scrollLeft; return; }
       if (Math.abs(run.scrollLeft - pos) > 2) pos = run.scrollLeft;   // людина щойно гортала
       pos += dt * 0.032;                                               // 32 пікселі за секунду
       if (pos >= step * 2) pos -= step;
@@ -1256,7 +1258,11 @@
     raf = requestAnimationFrame(tick);
     held.push(() => cancelAnimationFrame(raf));
     if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; });
+      const io = new IntersectionObserver(e => {
+        seen = e[e.length - 1].isIntersecting;
+        // поки людина внизу біля товарів — стоїмо; повернулась — відлік починається тоді
+        if (bnHold) bnResume = seen ? performance.now() + HOLD : Infinity;
+      });
       io.observe(run);
       held.push(() => io.disconnect());
     }
