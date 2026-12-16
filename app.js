@@ -1569,7 +1569,12 @@
       if (st.sort === 'asc') list.sort((a, b) => a.price - b.price);
       else if (st.sort === 'desc') list.sort((a, b) => b.price - a.price);
       else if (st.sort === 'sale') list.sort((a, b) => (b.old ? b.old - b.price : 0) - (a.old ? a.old - a.price : 0));
-      else list.sort((a, b) => rank[a.tag] - rank[b.tag]);
+      else {
+        /* Розділами, а не врозсип: спершу все взуття, далі куртки, кофти… — у тому ж порядку,
+           що й розділи в адмінці («Категорії»). Усередині розділу — хіти й новинки першими. */
+        const place = p => { const i = CATS.findIndex(c => c.id === p.cat); return i < 0 ? CATS.length : i; };
+        list.sort((a, b) => place(a) - place(b) || rank[a.tag] - rank[b.tag]);
+      }
 
       const g = $('#grid');
       g.className = 'grid' + (st.view === 'list' ? ' grid--list' : '');
