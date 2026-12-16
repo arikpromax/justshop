@@ -110,10 +110,11 @@
       icon: (r.extra && r.extra.icon) || 'tee'
     })));
 
-    /* банери на головній: три великі й стрічка взуття за призначенням.
+    /* банери на головній: великі (разом з «Розпродажем») і стрічка взуття за призначенням.
        У великих міняються лише назва й фото — які розділи входять, знає data.js */
     (by.groups || []).forEach(r => {
-      const g = GROUPS.find(x => x.id === (r.extra || {}).key);
+      const key = (r.extra || {}).key;
+      const g = key === SALE.id ? SALE : GROUPS.find(x => x.id === key);
       if (!g) return;
       if (String(r.title || '').trim()) g.name = r.title.trim();
       g.img = r.image_url || '';

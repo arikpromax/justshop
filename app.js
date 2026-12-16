@@ -1116,10 +1116,12 @@
       if (tc >= w.length) hold = 18;
     }, 95);
 
-    /* стрічка категорій. Першою — «Розпродаж» кольору акційної ціни: усі товари
-       зі знижкою з усіх розділів (Віталій, 09.12.2026; замість каруселі на головній).
-       Немає жодної знижки — плитки немає. Самі товари лишаються й у своїх розділах. */
+    /* стрічка категорій. «Розпродаж» — перший великий банер під нею (Віталій, 16.12.2026),
+       тож тут його немає. Лишається там, де банера не видно: на телефоні (rail--bn у стилях)
+       і коли великі банери вимкнули в адмінці. Немає жодної знижки — немає ніде.
+       Самі товари лишаються й у своїх розділах. */
     const saleN = SHOWN.filter(p => p.old > 0).length;
+    $('#rail').classList.toggle('rail--bn', CFG.groupsOn !== false);
     $('#rail').innerHTML = (saleN
       ? `<a class="rail__sale" href="katalog?sale=1" data-pick="sale:1">${icon('tag')}<em>${esc(HEAD.sale_title || 'Розпродаж')}</em><i>${saleN}</i></a>`
       : '') + CATS.map(c => {
@@ -1149,7 +1151,7 @@
   }
 
   /* ===========================================================
-     БАНЕРИ НА ГОЛОВНІЙ: три великі (взуття, одяг, аксесуари) і стрічка
+     БАНЕРИ НА ГОЛОВНІЙ: великі (розпродаж, взуття, одяг, аксесуари) і стрічка
      взуття за призначенням. Порожній розділ не показуємо. Без фото банер
      білий; фото додають в адмінці («Банери на головній»).
      =========================================================== */
@@ -1158,7 +1160,7 @@
     return n + NB + (d === 1 && h !== 11 ? 'модель' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'моделі' : 'моделей');
   };
   // без фото (чи воно не завантажилось) — чорне тло з димом і логотип; i — щоб дим у сусідів був різний
-  const banner = (b, kind, n, i, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}" href="${catUrl(b.id)}" data-pick="${kind}:${esc(b.id)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
+  const banner = (b, kind, n, i, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}${kind === 'sale' ? ' bn--sale' : ''}" href="${kind === 'sale' ? 'katalog?sale=1' : catUrl(b.id)}" data-pick="${kind === 'sale' ? 'sale:1' : kind + ':' + esc(b.id)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
       ${b.img ? `<img class="bn__pic" src="${esc(b.img)}" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.remove('bn--pic');this.remove()">` : ''}
       <span class="bn__bg" style="background-image:url(img/banners/dym-${kind === 'grp' ? 'w' + (i % 3 + 1) : i % 6 + 1}.webp)"></span>
       <img class="bn__logo" src="img/banners/logo.webp" width="420" height="420" alt="" draggable="false">
@@ -1209,10 +1211,12 @@
       .map(g => [g, SHOWN.filter(p => groupOf(p.cat) === g.id).length]).filter(x => x[1]);
     const sports = CFG.sportsOn === false ? [] : SPORTS
       .map(s => [s, SHOWN.filter(p => sportsOf(p).includes(s.id)).length]).filter(x => x[1]);
-    $('#bnGroups').innerHTML = groups.map(([g, n], i) => banner(g, 'grp', n, i)).join('');
-    $('#bnTop').hidden = !groups.length;
+    const saleN = CFG.groupsOn === false ? 0 : SHOWN.filter(p => p.old > 0).length;
+    $('#bnGroups').innerHTML = (saleN ? banner({ img: SALE.img, name: SALE.name || HEAD.sale_title || 'Розпродаж' }, 'sale', saleN, 3) : '')
+      + groups.map(([g, n], i) => banner(g, 'grp', n, i)).join('');
+    $('#bnTop').hidden = !groups.length && !saleN;
     $('#bnSports').hidden = !sports.length;
-    box.hidden = !groups.length && !sports.length;
+    box.hidden = !groups.length && !saleN && !sports.length;
     if (sports.length) runner($('#bnRun'), copy => sports.map(([s, n], i) => banner(s, 'sport', n, i, copy)).join(''));
   }
 

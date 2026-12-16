@@ -161,6 +161,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .rail a.rail__sale:hover{color:var(--acc);border-color:var(--acc)}
 .rail a.rail__sale .ic{opacity:1}
 .rail a.rail__sale i{opacity:.8}
+@media (min-width:641px){.rail--bn .rail__sale{display:none}}   /* тут «Розпродаж» — перший великий банер */
 
 /* ---------- банери на головній ----------
    Мінімалізм (вибір Віталія, 16.12.2026): чорне тло з легким димом, маленький логотип
@@ -169,7 +170,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .bnsec{position:relative;margin-top:-1px;background:var(--grey);overflow:hidden}   /* −1px: без світлої щілини під стрічкою категорій */
 #bnTop{position:relative;z-index:0;padding-block:clamp(16px,1.7vw,24px)}
 #bnTop::before{content:"";position:absolute;z-index:-1;inset:0 -50vw;background:var(--ink)}
-.bn3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.15vw,16px)}
+.bn3{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(10px,1.15vw,16px)}
 .bn{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:clamp(14px,1.5vw,22px);overflow:hidden;isolation:isolate;background:#0b0b0c;color:#fff;border-radius:14px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .bn::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);transition:box-shadow .25s var(--ease)}
 .bn__bg{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;transition:transform .9s var(--ease),filter .5s var(--ease)}
@@ -179,6 +180,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .bn__t{display:block;min-width:0}
 .bn__t b{display:block;font-family:var(--txt);font-weight:600;text-transform:lowercase;letter-spacing:-.01em;line-height:1.15;font-size:clamp(18px,1.5vw,23px)}
 .bn__t small{display:block;margin-top:5px;font-size:13px;line-height:1.2;color:rgba(255,255,255,.55)}
+.bn--sale .bn__t b{color:var(--acc)}
 /* з фото: знімок на весь банер, назва внизу ліворуч */
 .bn__pic{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .9s var(--ease)}
 .bn--pic .bn__bg,.bn--pic .bn__logo{display:none}
