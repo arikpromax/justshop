@@ -177,6 +177,10 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .bn--pic::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,.06) 30%,rgba(11,11,12,.78) 100%)}
 .bn__t{display:block;min-width:0;padding:clamp(14px,1.5vw,24px)}
 .bn__t b{display:block;font-family:var(--dsp);font-weight:800;font-stretch:112%;text-transform:uppercase;letter-spacing:-.022em;line-height:1;font-size:clamp(20px,2.3vw,34px)}
+/* Archivo не має кирилиці: «ЗИМА» малював запасний вузький шрифт, а «GORE-TEX» поруч —
+   широкий Archivo. На банерах і в заголовках розділів увесь напис — тим самим вузьким. */
+.bn__t b,#bn h2,.sechead h2[data-txt=catalog_title],.page__h h1{font-family:"Arial Narrow",Arial,sans-serif;font-stretch:normal}
+#bn h2,.sechead h2[data-txt=catalog_title]{max-width:none}
 .bn__t small{display:block;margin-top:8px;font-size:14px;line-height:1.2;color:var(--mut);transition:color .35s var(--ease)}
 .bn--pic .bn__t small{color:rgba(255,255,255,.8)}
 .bn__go{position:absolute;top:clamp(10px,1vw,16px);right:clamp(10px,1vw,16px);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--grey);font-size:18px;transition:background .25s var(--ease),color .25s var(--ease),transform .35s var(--ease)}
