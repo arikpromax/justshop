@@ -238,14 +238,14 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .bnrun.is-drag{cursor:grabbing}
 .bnrun.is-drag .bn{pointer-events:none}
 .bnset{display:flex;gap:12px;flex:none}
-.bnrun .bn{flex:none;width:clamp(186px,18.8vw,290px);aspect-ratio:3/4}
+.bnrun .bn{flex:none;width:clamp(186px,18.8vw,290px);height:clamp(150px,12.6vw,186px)}   /* низькі: з маленьким логотипом високі були порожні */
 @media (max-width:640px){
   #bnTop{display:none}   /* на телефоні лише стрічка взуття: розділи й так у рядку над нею */
   .bn__t b{font-size:18px}
   .bnnav{display:none}
   .bnrun{gap:10px;-webkit-mask-image:none;mask-image:none}
   .bnset{gap:10px}
-  .bnrun .bn{width:58vw;max-width:230px}
+  .bnrun .bn{width:58vw;max-width:230px;height:150px}
 }
 
 /* ---------- секції ---------- */
