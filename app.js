@@ -1160,7 +1160,7 @@
   const banner = (b, kind, n, copy) => `<a class="bn${b.img ? ' bn--pic' : ''}" href="${catUrl(b.id)}" data-pick="${kind}:${esc(b.id)}"${copy ? ' tabindex="-1" aria-hidden="true"' : ''} draggable="false">
       ${b.img ? `<img src="${esc(b.img)}" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.remove('bn--pic');this.remove()">` : ''}
       <span class="bn__go">${icon('arrow')}</span>
-      <span class="bn__t"><b>${esc(b.name)}</b><small>${models(n)}</small></span></a>`;
+      <span class="bn__t"><b>${esc(b.name).replace(/\S+-\S+/g, m => `<span class="nb">${m}</span>`)}</b><small>${models(n)}</small></span></a>`;
   /* Натиснули банер чи розділ на головній — нікуди не переходимо: каталог нижче
      показує саме ці товари, а сторінка сама з'їжджає до нього (Віталій, 16.12.2026).
      Посилання лишаються справжніми: відкрити в новій вкладці чи пройтись Google —
@@ -1625,11 +1625,12 @@
       // заголовок сторінки — за тим, що справді показано
       const ds = document.body.dataset;
       const kh = page === 'katalog' && $('.page__h h1');
-      if (kh) kh.textContent = headName() || 'Каталог';
+      const whole = s => esc(s).replace(/\S+-\S+/g, m => `<span class="nb">${m}</span>`);
+      if (kh) kh.innerHTML = whole(headName() || 'Каталог');
       // на головній — заголовок каталогу й позначка на банері, який зараз відкрито
       if (page === 'index') {
         const h2 = root.closest('section').querySelector('h2');
-        if (h2) { if (headName()) h2.textContent = headName(); else h2.innerHTML = HEAD.catalog_title || 'Каталог'; }
+        if (h2) { if (headName()) h2.innerHTML = whole(headName()); else h2.innerHTML = HEAD.catalog_title || 'Каталог'; }
         const on = st.sale ? ['sale:1'] : st.grp.map(x => 'grp:' + x).concat(st.sport.map(x => 'sport:' + x), st.cat.map(x => 'cat:' + x));
         $$('[data-pick]').forEach(a => a.classList.toggle('is-on', on.includes(a.dataset.pick)));
       }

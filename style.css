@@ -178,8 +178,11 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .bn__t{display:block;min-width:0;padding:clamp(14px,1.5vw,24px)}
 .bn__t b{display:block;font-family:var(--dsp);font-weight:800;font-stretch:112%;text-transform:uppercase;letter-spacing:-.022em;line-height:1;font-size:clamp(20px,2.3vw,34px)}
 /* Archivo не має кирилиці: «ЗИМА» малював запасний вузький шрифт, а «GORE-TEX» поруч —
-   широкий Archivo. На банерах і в заголовках розділів увесь напис — тим самим вузьким. */
-.bn__t b,#bn h2,.sechead h2[data-txt=catalog_title],.page__h h1{font-family:"Arial Narrow",Arial,sans-serif;font-stretch:normal}
+   широкий Archivo. Назви на банерах і заголовки блоків — жирним Inter Tight: у ньому є
+   і українські, і латинські літери, тож напис однаковий на всіх телефонах і комп'ютерах. */
+.bn__t b,.sechead h2,.page__h h1{font-family:var(--txt);font-stretch:normal;font-weight:800;letter-spacing:-.022em;word-spacing:.06em}
+.nb{white-space:nowrap}   /* «Gore-Tex» не рветься по дефісу */
+.sechead h2.h-lg,.page__h h1.h-lg{font-size:clamp(27px,4.1vw,56px);line-height:1}
 #bn h2,.sechead h2[data-txt=catalog_title]{max-width:none}
 .bn__t small{display:block;margin-top:8px;font-size:14px;line-height:1.2;color:var(--mut);transition:color .35s var(--ease)}
 .bn--pic .bn__t small{color:rgba(255,255,255,.8)}
