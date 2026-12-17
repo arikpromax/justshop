@@ -186,6 +186,9 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .bn--pic .bn__bg,.bn--pic .bn__logo{display:none}
 .bn--pic::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,0) 48%,rgba(11,11,12,.62) 100%)}
 .bn--pic .bn__t small{color:rgba(255,255,255,.8)}
+/* на фото розпродажу вже є червоне «SALE» праворуч: назва біла, а вузький банер обрізає фото зліва */
+.bn--sale.bn--pic .bn__t b{color:#fff}
+.bn--sale .bn__pic{object-position:100% 50%}
 /* стрілка — лише під мишкою і в мить натискання */
 .bn__go{position:absolute;top:clamp(10px,1vw,16px);right:clamp(10px,1vw,16px);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--acc);font-size:16px;opacity:0;transform:scale(.7);transition:opacity .25s var(--ease),transform .35s var(--ease)}
 @media (hover:hover){
