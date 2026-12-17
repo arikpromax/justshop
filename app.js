@@ -1119,6 +1119,7 @@
     /* стрічка категорій. «Розпродаж» — перший великий банер під нею (Віталій, 16.12.2026),
        тож тут його немає. Лишається там, де банера не видно: на телефоні (rail--bn у стилях)
        і коли великі банери вимкнули в адмінці. Немає жодної знижки — немає ніде.
+       Так само «Взуття» й «Аксесуари»: ті самі товари, що на банері, — rail__dup (17.12.2026).
        Самі товари лишаються й у своїх розділах. */
     const saleN = SHOWN.filter(p => p.old > 0).length;
     $('#rail').classList.toggle('rail--bn', CFG.groupsOn !== false);
@@ -1126,7 +1127,8 @@
       ? `<a class="rail__sale" href="katalog?sale=1" data-pick="sale:1">${icon('tag')}<em>${esc(HEAD.sale_title || 'Розпродаж')}</em><i>${saleN}</i></a>`
       : '') + CATS.map(c => {
       const n = SHOWN.filter(p => p.cat === c.id).length;
-      return `<a href="${catUrl(c.id)}" data-pick="cat:${esc(c.id)}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
+      const dup = GROUPS.some(g => g.cats.length === 1 && g.cats[0] === c.id);
+      return `<a${dup ? ' class="rail__dup"' : ''} href="${catUrl(c.id)}" data-pick="cat:${esc(c.id)}">${icon(c.icon)}<em>${esc(c.name)}</em><i>${n}</i></a>`;
     }).join('');
 
     banners();

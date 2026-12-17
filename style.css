@@ -161,7 +161,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .rail a.rail__sale:hover{color:var(--acc);border-color:var(--acc)}
 .rail a.rail__sale .ic{opacity:1}
 .rail a.rail__sale i{opacity:.8}
-@media (min-width:641px){.rail--bn .rail__sale{display:none}}   /* тут «Розпродаж» — перший великий банер */
+@media (min-width:641px){.rail--bn .rail__sale,.rail--bn .rail__dup{display:none}}   /* ці розділи тут — великі банери */
 
 /* ---------- банери на головній ----------
    Мінімалізм (вибір Віталія, 16.12.2026): чорне тло з легким димом, маленький логотип
