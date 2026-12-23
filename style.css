@@ -900,6 +900,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .dealc{display:flex;gap:14px;align-items:center;margin-bottom:6px;padding:14px 16px;border-radius:var(--r);background:#0b0b0c;color:#fff;font-size:14.5px;line-height:1.4}
 .dealc[hidden]{display:none}
 .dealc b{flex:none;font-family:var(--dsp);font-weight:800;font-stretch:112%;font-size:21px;color:var(--acc);white-space:nowrap}
+.dealc small{display:block;margin-top:5px;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.65)}
 .line__p:has(s){white-space:normal;text-align:right}
 .line__p s{color:var(--mut);font-weight:400;white-space:nowrap}
 .line__p em{font-style:normal;color:var(--acc);white-space:nowrap}
