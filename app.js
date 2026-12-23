@@ -2256,6 +2256,7 @@
      або шматок назви підряд: «антоновича 72» він не знаходить, бо в назві між
      ними кома. Тож питаємо за найдовшим словом, а решту звіряємо тут. */
   const NP_WORD = /^(вул|вулиця|просп|проспект|бул|бульв|бульвар|пров|провул|провулок|пл|площа|буд|будинок|поштомат|відділення|номер|нова|пошта|нової|пошти)$/;
+  const npBare = q => norm(q).split(' ').filter(x => x && !NP_WORD.test(x)).join(' ');   // без «вулиця», «відділення»
   function npFind(ref, dlv, q) {
     const raw = q.toLowerCase().split(/[^0-9a-zа-яіїєґ'’ʼ`]+/).filter(x => norm(x) && !NP_WORD.test(norm(x)));
     const words = raw.map(norm);
@@ -2302,7 +2303,8 @@
   function dropdown(host, opts) {
     const o = opts || {};
     let items = o.items || [], open = false, cur = o.value || '';
-    let shown = items, got = null, note = '', turn = 0, timer = 0;
+    let shown = items, note = '', turn = 0, timer = 0;
+    let got = cur && o.text ? { v: cur, t: o.text } : null;   // обране раніше, доки перелік ще не завантажено
 
     /* Поле-список: доки закрите, показує обране. Щойно відкрили — у тому
        самому рядку стає поле пошуку, щоб не шукати очима, куди писати. */
@@ -2345,10 +2347,14 @@
       /* Спершу ті, чия назва починається із запиту: на «київ» людина
          чекає Київ, а не Андріївку в Київській області. */
       /* А на «3» — відділення №3, а не всі сто шістдесят, де є трійка. */
-      const rank = x => { const t = norm(x.t); return x.n === s ? -1 : t.indexOf(s) === 0 ? 0 : (t.indexOf(s) >= 0 ? 1 : 2); };
-      draw(s
-        ? items.filter(x => norm(x.t).indexOf(s) >= 0).sort((x, y) => rank(x) - rank(y) || x.t.length - y.t.length)
-        : items, 0);
+      const bare = o.bare ? o.bare(s) : s;
+      const find = s => {
+        const rank = x => { const t = norm(x.t); return x.n === bare ? -1 : t.indexOf(s) === 0 ? 0 : (t.indexOf(s) >= 0 ? 1 : 2); };
+        return items.filter(x => norm(x.t).indexOf(s) >= 0).sort((x, y) => rank(x) - rank(y) || x.t.length - y.t.length);
+      };
+      let hit = s ? find(s) : items;
+      if (!hit.length && bare !== s) hit = bare ? find(bare) : items;   // «вулиця Антоновича», а в назві «вул.»
+      draw(hit, 0);
     };
     const draw = (hit, more) => {
       shown = hit.slice(0, 120);
@@ -3052,7 +3058,11 @@
       dropdown($('#fDlv'), {
         items: DLV.map(d => ({ v: d.id, t: d.n, s: d.d })),
         value: form.dlv,
-        onPick: it => { form.dlv = it.v; npFields(); payOpts(); totals(); },
+        onPick: it => {
+          // інший спосіб — інше місце: старе відділення не має поїхати в замовлення як поштомат
+          if (it.v !== form.dlv) { form.brRef = ''; form.brName = ''; }
+          form.dlv = it.v; npFields(); payOpts(); totals();
+        },
       });
       $('#ord').addEventListener('submit', submit);
       promoBox();
@@ -3168,7 +3178,7 @@
            причина: інакше людина тисне, бачить порожньо й не розуміє чому. */
         const brWord = form.dlv === 'np_postomat' ? 'Оберіть поштомат' : 'Оберіть відділення';
         brPick = dropdown(br, {
-          items: [], value: form.brRef, search: 'Номер або вулиця',
+          items: [], value: form.brRef, text: form.brName, search: 'Номер або вулиця', bare: npBare,
           placeholder: form.cityRef ? brWord : 'Спершу оберіть місто',
           empty: 'Тут такого немає',
           guard: () => {
