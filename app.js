@@ -2194,13 +2194,19 @@
      НОВА ПОШТА
      =========================================================== */
   const NP_URL = 'https://api.novaposhta.ua/v2.0/json/';
+  /* Відділення — це два типи: поштові й вантажні (до 1000 кг), посилки
+     приймають обидва. Разом із поштоматами це весь довідник. */
   const NP_TYPE = {
-    np_branch: '841339c7-591a-42e2-8233-7a0a00f0ed6f',
-    np_postomat: 'f9316480-5f2d-425d-bc2c-ac7cd29decf0'
+    np_branch: ['841339c7-591a-42e2-8233-7a0a00f0ed6f', '9a68df70-0267-42a8-bb5c-37f427e36ee4'],
+    np_postomat: ['f9316480-5f2d-425d-bc2c-ac7cd29decf0']
   };
   let npDown = false;
 
-  function npCall(modelName, calledMethod, methodProperties) {
+  const npCall = (modelName, calledMethod, methodProperties) =>
+    npAsk(modelName, calledMethod, methodProperties).then(j => j.data || []);
+
+  // уся відповідь, а не лише data: у info лежить, скільки записів є насправді
+  function npAsk(modelName, calledMethod, methodProperties) {
     return fetch(NP_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2210,8 +2216,75 @@
       .then(j => {
         npDown = false;
         if (!j.success) throw new Error((j.errors || []).join(', ') || 'np');
-        return j.data || [];
+        return j;
       });
+  }
+
+  /* Відділення й поштомати міста. За раз Нова Пошта віддає до 500 точок, а в
+     Києві самих відділень понад 600, тож беремо всі сторінки. Де точок понад
+     NP_FULL (поштоматів у Києві сім тисяч), усе не вантажимо: лишається перша
+     сторінка, а далі шукає сама Нова Пошта — npFind. Скільки точок лишилось
+     на сервері, каже list.more. */
+  const NP_PAGE = 500, NP_FULL = 1500;
+  const NP_SHUT = /закритого типу|фулфілмент|\(приватний\)/i;    // сюди посилку не відправиш
+  function npPoints(ref, dlv, props) {
+    const pages = async type => {
+      const page = n => npAsk('AddressGeneral', 'getWarehouses', Object.assign({
+        CityRef: ref, TypeOfWarehouseRef: type, Limit: String(NP_PAGE), Page: String(n), Language: 'UA'
+      }, props));
+      const one = await page(1);
+      const total = Number((one.info || {}).totalCount) || 0;
+      const rest = [];
+      if (total <= NP_FULL) for (let n = 2; n <= Math.ceil(total / NP_PAGE); n++) rest.push(page(n));
+      const ws = [one].concat(await Promise.all(rest)).reduce((a, j) => a.concat(j.data || []), []);
+      return { ws: ws, more: Math.max(0, total - ws.length) };
+    };
+    return Promise.all(NP_TYPE[dlv].map(pages)).then(parts => {
+      const seen = new Set();
+      const res = w => /тільки\s+для\s+мешканців/i.test(w.Description);
+      const no = w => Number(String(w.Number).replace(/\D/g, '')) || 0;
+      const list = parts.reduce((a, p) => a.concat(p.ws), [])
+        .filter(w => !NP_SHUT.test(w.Description) && !seen.has(w.Ref) && seen.add(w.Ref))
+        .sort((x, y) => res(x) - res(y) || no(x) - no(y))
+        .map(w => ({ v: w.Ref, t: w.Description, n: String(w.Number), s: res(w) ? 'лише для мешканців будинку' : '' }));
+      list.more = parts.reduce((n, p) => n + p.more, 0);
+      return list;
+    });
+  }
+
+  /* Пошук там, де весь перелік не завантажено. Сервер знає або точний номер,
+     або шматок назви підряд: «антоновича 72» він не знаходить, бо в назві між
+     ними кома. Тож питаємо за найдовшим словом, а решту звіряємо тут. */
+  const NP_WORD = /^(вул|вулиця|просп|проспект|бул|бульв|бульвар|пров|провул|провулок|пл|площа|буд|будинок|поштомат|відділення|номер|нова|пошта|нової|пошти)$/;
+  function npFind(ref, dlv, q) {
+    const raw = q.toLowerCase().split(/[^0-9a-zа-яіїєґ'’ʼ`]+/).filter(x => norm(x) && !NP_WORD.test(norm(x)));
+    const words = raw.map(norm);
+    if (!words.length) return npPoints(ref, dlv);          // набрали поки що саме «вулиця»
+    const digits = x => /^\d/.test(x);
+    const num = words.length === 1 && /^\d+$/.test(words[0]) ? words[0] : '';
+    // апостроф у довіднику буває різний, тож беремо шматок слова без нього
+    const word = raw.filter(x => !digits(x)).reduce((a, x) => a.concat(x.split(/['’ʼ`]/)), [])
+      .sort((x, y) => y.length - x.length)[0] || words[0];
+    return Promise.all([
+      num ? npPoints(ref, dlv, { WarehouseId: num }) : [],
+      npPoints(ref, dlv, { FindByString: word })
+    ]).then(([exact, found]) => {
+      const seen = new Set(exact.map(x => x.v));
+      const near = x => {
+        if (num) return x.n.indexOf(num) === 0;            // «652» — спершу №652…, потім будинки 652
+        const a = ' ' + norm(x.t.slice(x.t.indexOf(':') + 1)) + ' ';
+        return words.filter(digits).every(w => a.indexOf(' ' + w + ' ') >= 0);
+      };
+      const list = exact.concat(found.filter(x => {
+        if (seen.has(x.v)) return false;
+        if (num) return true;
+        // будинок шукаємо лише в адресі: «72» — це не поштомат №7276
+        const t = norm(x.t), a = ' ' + norm(x.t.slice(x.t.indexOf(':') + 1));
+        return words.every(w => (digits(w) ? x.n === w || a.indexOf(' ' + w) >= 0 : t.indexOf(w) >= 0));
+      }).sort((x, y) => !!x.s - !!y.s || near(y) - near(x)));
+      list.more = found.more;
+      return list;
+    });
   }
 
   /* ===========================================================
@@ -2222,12 +2295,14 @@
      Тут одне й те саме на всіх пристроях: натиснув — побачив список,
      згори рядок пошуку, як треба.
 
-     opts: { items, value, search, placeholder, onPick, onOpen }
-     items — масив { v, t, s } (значення, назва, дрібний підпис).
+     opts: { items, value, search, placeholder, onPick, onOpen, find }
+     items — масив { v, t, s, n } (значення, назва, дрібний підпис, номер).
+     items.more — скільки рядків лишилось на сервері; тоді шукає find(запит).
      =========================================================== */
   function dropdown(host, opts) {
     const o = opts || {};
     let items = o.items || [], open = false, cur = o.value || '';
+    let shown = items, got = null, note = '', turn = 0, timer = 0;
 
     /* Поле-список: доки закрите, показує обране. Щойно відкрили — у тому
        самому рядку стає поле пошуку, щоб не шукати очима, куди писати. */
@@ -2246,26 +2321,43 @@
     const inp = $('.dd__s', host), list = $('.dd__l', host);
 
     const label = () => {
-      const it = items.find(x => x.v === cur);
+      const it = items.find(x => x.v === cur) || (got && got.v === cur ? got : null);
       val.textContent = it ? it.t : (o.placeholder || '');
       val.classList.toggle('dd__v--empty', !it);
     };
+    const say = text => { shown = []; list.innerHTML = '<p class="dd__more">' + esc(text) + '</p>'; };
     const paint = q => {
-      const s = norm(q || '');
+      const s = norm(q || ''), my = ++turn;
+      clearTimeout(timer);
+      // ще вантажиться або не завантажилось — «такого немає» казати рано
+      if (!items.length && note) { say(note); return; }
+      if (items.more && o.find) {
+        if (s.length < 2) { draw(items, items.more); return; }
+        say('Шукаємо…');
+        timer = setTimeout(() => {
+          const mine = f => r => { if (my === turn && open) f(r); };
+          o.find(q).then(mine(r => draw(r, r.more || 0)), mine(() => say('Нова Пошта не відповідає')));
+        }, 350);
+        return;
+      }
       /* Довгий список не малюємо цілком: браузер задихнеться на шести
          тисячах рядків, а людині стільки й не треба — далі вона шукає. */
       /* Спершу ті, чия назва починається із запиту: на «київ» людина
          чекає Київ, а не Андріївку в Київській області. */
-      const rank = x => { const t = norm(x.t); return t.indexOf(s) === 0 ? 0 : (t.indexOf(s) >= 0 ? 1 : 2); };
-      const hit = s
+      /* А на «3» — відділення №3, а не всі сто шістдесят, де є трійка. */
+      const rank = x => { const t = norm(x.t); return x.n === s ? -1 : t.indexOf(s) === 0 ? 0 : (t.indexOf(s) >= 0 ? 1 : 2); };
+      draw(s
         ? items.filter(x => norm(x.t).indexOf(s) >= 0).sort((x, y) => rank(x) - rank(y) || x.t.length - y.t.length)
-        : items;
-      const show = hit.slice(0, 120);
-      list.innerHTML = show.length
-        ? show.map(x => '<button class="dd__i' + (x.v === cur ? ' on' : '') + '" type="button" role="option" data-v="' + esc(x.v) + '">' +
+        : items, 0);
+    };
+    const draw = (hit, more) => {
+      shown = hit.slice(0, 120);
+      const left = hit.length - shown.length + more;
+      list.innerHTML = shown.length
+        ? shown.map(x => '<button class="dd__i' + (x.v === cur ? ' on' : '') + '" type="button" role="option" data-v="' + esc(x.v) + '">' +
             esc(x.t) + (x.s ? '<em>' + esc(x.s) + '</em>' : '') + '</button>').join('') +
-          (hit.length > show.length ? '<p class="dd__more">Ще ' + (hit.length - show.length) + ' — уточніть пошук</p>' : '')
-        : '<p class="dd__more">' + (o.empty || 'Нічого не знайшлось') + '</p>';
+          (left ? '<p class="dd__more">Ще ' + left + ' — уточніть пошук</p>' : '')
+        : '<p class="dd__more">' + (more ? 'Уточніть пошук' : o.empty || 'Нічого не знайшлось') + '</p>';
     };
 
     const shut = () => {
@@ -2299,6 +2391,7 @@
       show();
     });
     btn.addEventListener('keydown', e => {
+      if (e.key === ' ' && e.target === inp) return;     // пробіл у пошуку: «антоновича 72»
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click(); }
     });
     /* Поки нічого не набрали, миготлива риска в полі лише відвертає увагу:
@@ -2311,20 +2404,20 @@
       const b = e.target.closest('[data-v]');
       if (!b) return;
       cur = b.dataset.v;
+      const it = got = shown.find(x => x.v === cur);
       label(); shut();
-      const it = items.find(x => x.v === cur);
       if (o.onPick) o.onPick(it || { v: cur });
     });
     watch(document, 'click', e => { if (!host.contains(e.target)) shut(); });
     watch(document, 'keydown', e => { if (e.key === 'Escape') shut(); });
 
     const api = {
-      set items(next) { items = next || []; if (open) paint(inp ? inp.value : ''); label(); },
+      set items(next) { items = next || []; note = ''; if (open) paint(inp ? inp.value : ''); label(); },
       get items() { return items; },
       set value(v) { cur = v; label(); },
       get value() { return cur; },
       set placeholder(t) { o.placeholder = t; label(); },
-      busy(text) { list.innerHTML = '<p class="dd__more">' + esc(text) + '</p>'; },
+      busy(text) { note = text; say(text); },
       close: shut,
     };
     label();
@@ -3093,23 +3186,15 @@
             if (api.items.length) return;
             if (!form.cityRef) { api.busy('Спершу оберіть місто'); return; }
             api.busy('Завантажуємо перелік…');
-            npCall('AddressGeneral', 'getWarehouses', {
-              CityRef: form.cityRef, Limit: '500', Page: '1', Language: 'UA',
-              /* Для поштоматів беремо лише їх, а для відділень — усі, крім
-                 поштоматів: вантажні відділення (до 1000 кг) теж приймають
-                 посилки, а раніше вони до списку не потрапляли. */
-              ...(form.dlv === 'np_postomat' ? { TypeOfWarehouseRef: NP_TYPE.np_postomat } : {}),
-            }).then(all => {
-              const ws = form.dlv === 'np_postomat'
-                ? all
-                : all.filter(w => w.TypeOfWarehouse !== NP_TYPE.np_postomat);
-              const res = w => /тільки для мешканців/i.test(w.Description);
-              const no = w => Number(String(w.Number).replace(/\D/g, '')) || 0;
-              api.items = ws.sort((x, y) => res(x) - res(y) || no(x) - no(y))
-                .map(w => ({ v: w.Ref, t: w.Description, s: res(w) ? 'лише для мешканців будинку' : '' }));
-              if (!api.items.length) api.busy('У цьому місті таких немає');
-            }).catch(() => { api.busy('Нова Пошта не відповідає'); setHint(); });
+            const ref = form.cityRef;
+            const now = () => form.cityRef === ref;      // поки вантажилось, могли обрати інше місто
+            npPoints(ref, form.dlv).then(list => {
+              if (!now()) return;
+              api.items = list;
+              if (!list.length) api.busy('У цьому місті таких немає');
+            }).catch(() => { if (now()) { api.busy('Нова Пошта не відповідає'); setHint(); } });
           },
+          find: q => npFind(form.cityRef, form.dlv, q).catch(err => { setHint(); throw err; }),
           onPick: it => { form.brRef = it.v; form.brName = it.t; fieldBad(br, ''); },
         });
       }
@@ -3123,32 +3208,6 @@
         pick: r => { form.cityRef = r.ref; form.cityName = r.value; city.value = r.value; fieldBad(city, ''); br.focus(); },
         onError: setHint
       });
-
-      if (false) {
-        autocomplete(br, {
-          min: 0,
-          query: v => v.trim(),
-          load: q => {
-            if (!form.cityRef) return Promise.reject(Object.assign(new Error('nocity'), { msg: 'Спершу оберіть місто зі списку' }));
-            if (form.dlv === 'np_postomat' && !q) return Promise.reject(Object.assign(new Error('hint'), { msg: 'Введіть номер поштомата або вулицю' }));
-            const num = /^\s*№?\s*\d+\s*$/.test(q) ? q.replace(/\D/g, '') : '';
-            const base = { CityRef: form.cityRef, Limit: '60', Page: '1', Language: 'UA', TypeOfWarehouseRef: NP_TYPE[form.dlv] };
-            return Promise.all([
-              npCall('AddressGeneral', 'getWarehouses', Object.assign({}, base, { FindByString: q })),
-              num ? npCall('AddressGeneral', 'getWarehouses', Object.assign({}, base, { WarehouseId: num })).catch(() => []) : []
-            ]).then(([found, exact]) => {
-              const seen = new Set();
-              const res = w => /тільки для мешканців/i.test(w.Description);
-              return exact.filter(w => String(w.Number) === num).concat(found)
-                .filter(w => !seen.has(w.Ref) && seen.add(w.Ref))
-                .sort((a, b) => res(a) - res(b))
-                .map(w => ({ title: w.Description, sub: res(w) ? 'лише для мешканців будинку' : '', value: w.Description, ref: w.Ref }));
-            });
-          },
-          pick: r => { form.brRef = r.ref; form.brName = r.value; br.value = r.value; fieldBad(br, ''); },
-          onError: setHint
-        });
-      }
     }
 
     function payOpts() {
