@@ -278,6 +278,56 @@
   const cartSum = () => cart.reduce((s, l) => { const p = cartItem(l.id); return s + (p ? priceOf(p, l.size) : 0) * l.qty; }, 0);
   function paintCount() { $$('.cartbtn b').forEach(b => { b.textContent = cartCount() || ''; }); }
 
+  /* ---------- акція «1+1=3»: кожна третя річ у подарунок ----------
+     Починається й закінчується сама за датами з бази (CFG.deal, platform.js).
+     Безкоштовні — найдешевші речі кошика. Тут рахуємо, щоб одразу показати;
+     у замовленні знижку рахує база (gift_split у db/gift-deal-justshop.sql) —
+     правила мають збігатися, міняти разом. */
+  const deal = () => { const d = CFG.deal, t = Date.now(); return d && t >= d.from && t < d.to ? d : null; };
+  function giftOf(d, rows) {
+    const units = rows.reduce((n, r) => n + r.qty, 0);
+    let free = Math.floor(units / d.every);
+    if (!free) return null;
+    const full = rows.reduce((s, r) => s + r.price * r.qty, 0);
+    const gifts = rows.map(() => 0);
+    let sum = 0;
+    rows.map((r, i) => i).sort((a, b) => rows[a].price - rows[b].price || a - b).forEach(i => {
+      gifts[i] = Math.min(free, rows[i].qty);
+      free -= gifts[i];
+      sum += gifts[i] * rows[i].price;
+    });
+    // розкладаємо по речах у цілих гривнях; що не ділиться порівну — на користь покупця
+    const k = rows.map(r => Math.floor(sum * r.price / full));
+    const can = (r, i) => r.price - k[i] > 1;
+    let rest = sum - rows.reduce((s, r, i) => s + k[i] * r.qty, 0), moved = true;
+    while (rest > 0 && moved) {
+      moved = false;
+      rows.forEach((r, i) => { if (rest >= r.qty && can(r, i)) { k[i]++; rest -= r.qty; moved = true; } });
+    }
+    if (rest > 0) {
+      let best = -1;
+      rows.forEach((r, i) => { if (can(r, i) && (best < 0 || r.qty < rows[best].qty)) best = i; });
+      if (best >= 0) k[best]++;
+    }
+    const discount = rows.reduce((s, r, i) => s + k[i] * r.qty, 0);
+    return { code: d.code, gifts: gifts, discount: discount, full: full, total: full - discount };
+  }
+  const cartGift = () => {
+    const d = deal();
+    return d && cart.length ? giftOf(d, cart.map(l => { const p = cartItem(l.id); return { price: p ? priceOf(p, l.size) : 0, qty: l.qty }; })) : null;
+  };
+  // «З 24 до 31 грудня» (для плашки — «24–31 грудня») за Києвом, хоч би де був покупець
+  function dealDays(d, short) {
+    const day = (t, o) => new Date(t).toLocaleDateString('uk-UA', Object.assign({ timeZone: 'Europe/Kiev' }, o));
+    const md = { day: 'numeric', month: 'long' }, a = day(d.from, md), b = day(d.to - 1, md);
+    if (a === b) return short ? a : 'Лише ' + a;
+    const same = a.split(' ')[1] === b.split(' ')[1], from = same ? a.split(' ')[0] : a;
+    return short ? from + (same ? '–' : ' – ') + b : 'З ' + from + ' до ' + b;
+  }
+  const NTH = { 2: 'Друга', 3: 'Третя', 4: 'Четверта', 5: 'Пʼята' };
+  const dealName = d => (NTH[d.every] || 'Кожна ' + d.every + '-та') + ' річ у подарунок';
+  const things = n => n + NB + (n % 10 === 1 && n % 100 !== 11 ? 'річ' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'речі' : 'речей');
+
   /* ---------- дрібне ---------- */
   function toast(text) {
     let t = $('#toast');
@@ -370,7 +420,11 @@
   function chrome() {
     const t = $('#tick');
     if (t) {
-      const list = Array.isArray(CFG.ticker) && CFG.ticker.length ? CFG.ticker : TICKER;
+      const d = deal();
+      // під час акції рядок червоний і лише про неї; фраз три, тож повторюємо, щоб вистачило на широкий екран
+      const say = d ? ['Акція ' + d.code, dealName(d), dealDays(d)] : [];
+      const list = d ? say.concat(say, say, say) : Array.isArray(CFG.ticker) && CFG.ticker.length ? CFG.ticker : TICKER;
+      t.classList.toggle('tick--deal', !!d);
       const seq = `<div class="tick__seq">${list.map(s => `<span>${esc(s)}</span>${DIAG}`).join('')}</div>`;
       t.innerHTML = `<div class="tick__in">${seq}${seq}</div>`;
     }
@@ -1200,7 +1254,7 @@
       setTimeout(() => a.classList.remove('is-on'), 350);
       a.blur();
     }
-    pick(k === 'sale' ? { sale: true } : { [k]: [v] });
+    pick(k === 'all' ? {} : k === 'sale' ? { sale: true } : { [k]: [v] });
   }
   /* Вибраний банер стрічки. Натиснули — стрічка завмирає: людина подивилась товари,
      повернулась угору, і банер там, де вона його натиснула. Постояла 2 секунди на
@@ -1220,6 +1274,28 @@
     const mid = box.left + box.width / 2, off = a => a.left + a.width / 2 - mid;
     run.scrollLeft += off(all.reduce((x, y) => (Math.abs(off(y)) < Math.abs(off(x)) ? y : x)));
   }
+  /* Банер акції — під великими банерами (на телефоні їх немає, тож одразу під
+     рядком розділів). Речі на картках справжні, з наявних: ці три, а як їх
+     розкупили чи обрано інший розділ — взуття, одяг і аксесуар із вітрини. */
+  const DEAL_PICS = [1981, 2078, 1969];
+  function dealBanner(d) {
+    const box = $('#bnDeal');
+    if (!box) return;
+    box.hidden = !d;
+    if (!d) { box.innerHTML = ''; return; }
+    const ok = p => p.img && p.price > 0 && p.stock !== false && !outOfStock(p);
+    const own = DEAL_PICS.map(n => SHOWN.find(p => p.itemId === n && ok(p)));
+    const three = ['vzuttia', 'odiah', 'aksesuary'].map((g, i) => own[i] || SHOWN.find(p => ok(p) && groupOf(p.cat) === g)).filter(Boolean);
+    const list = three.length === 3 && d.every === 3 ? three.sort((a, b) => b.price - a.price) : [];
+    const n = d.code.lastIndexOf('=') + 1;
+    box.innerHTML = `<a class="deal" href="katalog" data-pick="all:1" draggable="false">
+      <span class="deal__n">${n ? esc(d.code.slice(0, n)) + '<i>' + esc(d.code.slice(n)) + '</i>' : esc(d.code)}</span>
+      <span class="deal__t"><b>${esc(dealName(d)).replace(/ (?=\S+$)/, '&nbsp;')}</b><strong>${esc(dealDays(d, true))}</strong><small>Беріть будь-які ${d.every === 3 ? 'три' : things(d.every)}, найдешевша безкоштовна.</small><em>Обрати речі</em></span>
+      ${list.length ? `<span class="deal__g" aria-hidden="true">${list.map((p, i) => `<span class="deal__c"><img src="${esc(p.img)}" alt="" draggable="false"><span>${i === 2 ? `<s>${money(p.price)}</s>` : money(p.price)}</span>${i === 2 ? '<span class="deal__z">0<u>грн</u></span>' : ''}</span>`).join('')}</span>` : ''}
+      <em class="deal__m">Обрати речі</em></a>`;
+    // фото не відкрилось — показуємо банер без карток, а не з діркою
+    $$('img', box).forEach(im => { im.onerror = () => { const g = $('.deal__g', box); if (g) g.remove(); }; });
+  }
   let bnPos = 0;              // місце стрічки — щоб після оновлення даних вона не стрибала на початок
 
   function banners() {
@@ -1234,7 +1310,9 @@
       + groups.map(([g, n], i) => banner(g, 'grp', n, i)).join('');
     $('#bnTop').hidden = !groups.length && !saleN;
     $('#bnSports').hidden = !sports.length;
-    box.hidden = !groups.length && !saleN && !sports.length;
+    const d = deal();
+    dealBanner(d);
+    box.hidden = !groups.length && !saleN && !sports.length && !d;
     if (sports.length) runner($('#bnRun'), copy => sports.map(([s, n], i) => banner(s, 'sport', n, i, copy)).join(''));
   }
 
@@ -2950,16 +3028,31 @@
     }
     const isBranch = () => form.dlv === 'np_branch' || form.dlv === 'np_postomat';
 
+    /* Плашка акції над речами: що в подарунок або скільки ще додати */
+    function dealBox() {
+      const box = $('#dealBox'), d = deal();
+      if (!box) return;
+      box.hidden = !d;
+      if (!d) { box.innerHTML = ''; return; }
+      const g = cartGift(), n = cartCount(), need = d.every - n % d.every;
+      const names = g ? cart.map((l, i) => { const p = cartItem(l.id); return g.gifts[i] && p ? p.name + (g.gifts[i] > 1 ? ' × ' + g.gifts[i] : '') : ''; }).filter(Boolean) : [];
+      const free = Math.floor(n / d.every);
+      box.innerHTML = `<b>${esc(d.code)}</b><span>${g
+        ? `У подарунок: ${esc(names.join(', '))}.${n % d.every ? ` Додайте ще ${things(need)}, і безкоштовними будуть ${free + 1}.` : ''}`
+        : `Додайте ще ${things(need)}, і найдешевша в кошику буде безкоштовна.`}</span>`;
+    }
+
     function lines() {
+      const g = cartGift();
       return cart.map((l, i) => {
-        const p = cartItem(l.id);
+        const p = cartItem(l.id), one = priceOf(p, l.size), gift = g ? g.gifts[i] : 0;
         return `<div class="line">
           ${plate(p, { meta: false, tag: false })}
           <div class="line__b">
             <div class="line__t">
               <div><h3><a href="${prodUrl(p)}">${esc(p.brand)} ${esc(p.name)}</a></h3>
                 <p class="line__m">Розмір ${esc(l.size)} · ${sku(p)}</p></div>
-              <span class="line__p">${money(priceOf(p, l.size) * l.qty)}</span>
+              <span class="line__p">${gift ? `<s>${money(one * l.qty)}</s> <em>${money(one * (l.qty - gift))}</em>` : money(one * l.qty)}</span>
             </div>
             <div class="line__f">
               <div class="qty">
@@ -2989,6 +3082,7 @@
         gaEvent('begin_checkout', { currency: 'UAH', value: Math.round(cartSum()), items });
       }
       wrap.innerHTML = `
+        <div class="dealc" id="dealBox" hidden></div>
         <div id="lines">${lines()}</div>
 
         <form class="co2" id="ord" novalidate>
@@ -3022,7 +3116,7 @@
         <div class="co2__foot">
           <div class="co2__tot">
             <span>Товари, ${cartCount()} шт.<b id="sSub"></b></span>
-            <span id="sDiscRow" hidden>Знижка<b id="sDisc"></b></span>
+            <span id="sDiscRow" hidden><span id="sDiscN">Знижка</span><b id="sDisc"></b></span>
             <span>Доставка<b id="sDlv"></b></span>
             <span class="co2__big">До сплати<b id="sTot"></b></span>
           </div>
@@ -3240,6 +3334,7 @@
       expired: 'Строк дії промокоду минув',
       used: 'Цей промокод уже використали',
       sale: 'Промокод не діє на товари, що вже зі знижкою',
+      deal: 'Промокод не діє разом з акцією',
       lines: 'Не вдалося перевірити промокод — спробуйте ще раз'
     };
     const promoWhy = r => r && r.reason === 'min' && r.min_sum
@@ -3250,7 +3345,12 @@
     function promoBox() {
       const box = $('#promoBox');
       if (!box || !window.JS_DB) return;
-      const p = form.promo;
+      const p = form.promo, g = cartGift();
+      if (g) {
+        // промокод не губимо: приберуть третю річ — він знову запрацює
+        box.innerHTML = `<label>Промокод</label><p class="promo__no">Діє акція ${esc(g.code)}, промокод до неї не додається.</p>`;
+        return;
+      }
       if (p) {
         box.innerHTML = `<label>Промокод</label>
           <div class="promo__on">
@@ -3299,12 +3399,15 @@
     function totals() {
       const sub = cartSum();
       // кошик змінився після перевірки коду — знижка інша, питаємо базу ще раз
-      if (form.promo && form.promo.sub !== sub) { const c = form.promo.code; form.promo = null; promoCheck(c, true); }
-      const pr = form.promo;
+      const gift = cartGift();
+      if (!gift && form.promo && form.promo.sub !== sub) { const c = form.promo.code; form.promo = null; promoCheck(c, true); }
+      const pr = gift || form.promo;
       const pay = pr ? pr.total : sub;
       const free = CFG.freeFrom && pay > CFG.freeFrom;   // від суми вже зі знижкою; рівно поріг — ще ні, лише понад
       $('#sSub').textContent = money(pr ? pay + pr.discount : sub);
       $('#sDiscRow').hidden = !pr;
+      $('#sDiscN').textContent = gift ? 'Акція ' + gift.code : 'Знижка';
+      dealBox();
       $('#sDisc').textContent = pr ? '−' + money(pr.discount) : '';
       $('#sDlv').textContent = form.dlv === 'pickup' ? 'Безкоштовно' : free ? 'За наш рахунок' : 'За тарифом НП';
       $('#sTot').textContent = money(pay);
@@ -3315,6 +3418,7 @@
       if (form.pay === 'online') notes.push(payOn
         ? 'Після оформлення відкриється захищена сторінка оплати monobank.'
         : 'Оплата карткою запрацює найближчим часом — поки що оберіть накладений платіж.');
+      if (gift) notes.push('У замовленні й чеку знижка за акцією розподілена між усіма речами.');
       $('#sNote').textContent = notes.join(' ');
     }
 
@@ -3383,6 +3487,7 @@
       let no = 'JS' + String(Date.now()).slice(-6);
       let saved = false;                 // замовлення в базі — його вже побачив бот
       let oid = 0, sum = 0;
+      const disc = cartGift() || form.promo;   // акція або промокод — щось одне
       const db = window.JS_DB;
       const dbLines = orderLines();
       if (db && dbLines.length) {
@@ -3422,11 +3527,17 @@
             },
             p_total: Math.round(cartSum()),
             // код лише коли застосований: без нього запит такий самий, як до промокодів
-            ...(form.promo ? { p_promo: form.promo.code } : {})
+            ...(disc ? { p_promo: disc.code } : {})
           });
         } catch (err) { res = null; }
         sending = false;
         if (btn) { btn.disabled = false; btn.innerHTML = label; }
+        if (res && res.ok === false && res.error === 'promo' && disc && disc.gifts) {
+          // акція скінчилась, поки людина оформлювала: показуємо чесну суму, а не беремо більше мовчки
+          CFG.deal = null; dropCache(); chrome(); paintCount(); paint();
+          toast('Акція ' + disc.code + ' вже завершилась — перевірте суму й оформіть ще раз');
+          return;
+        }
         if (res && res.ok === false && res.error === 'promo') {
           // код перестав діяти, поки людина оформлювала: прибираємо, суму показуємо чесну
           form.promo = null; promoErr = promoWhy(res);
@@ -3443,7 +3554,7 @@
         if (saved && oid && window.JS_TG) JS_TG.link(oid, no);   // кому слати номер ТТН
         /* Ціну рахує база за карткою товару. Якщо її змінили, поки людина
            оформлювала, кажемо чесно, скільки вийшло насправді. */
-        const expect = form.promo ? form.promo.total : cartSum();
+        const expect = disc ? disc.total : cartSum();
         if (saved && res.total != null && Math.round(Number(res.total)) !== Math.round(expect)) {
           toast('Ціну оновлено — до сплати ' + money(Number(res.total)));
         }
@@ -3452,7 +3563,7 @@
           gaEvent('purchase', {
             transaction_id: no, currency: 'UAH',
             value: Math.round(res.total != null ? Number(res.total) : expect),
-            coupon: form.promo ? form.promo.code : undefined,
+            coupon: disc ? disc.code : undefined,
             items: cart.map(l => { const it = cartItem(l.id); return it && gaItem(it, l.size, l.qty); }).filter(Boolean)
           });
         }
@@ -3461,7 +3572,7 @@
         cart.map(l => { const it = cartItem(l.id); return '• ' + it.brand + ' ' + it.name + ' / ' + l.size + ' × ' + l.qty + ' — ' + Math.round(priceOf(it, l.size) * l.qty) + ' грн'; })
       ).concat([
         '', 'Сума: ' + Math.round(cartSum()) + ' грн',
-        form.promo ? 'Промокод ' + form.promo.code + ': −' + Math.round(form.promo.discount) + ' грн, до сплати ' + Math.round(form.promo.total) + ' грн' : '',
+        disc ? (disc.gifts ? 'Акція ' : 'Промокод ') + disc.code + ': −' + Math.round(disc.discount) + ' грн, до сплати ' + Math.round(disc.total) + ' грн' : '',
         'Доставка: ' + d.n + (form.dlv === 'pickup' ? '' : ' — ' + cityText() + ', ' + brText()),
         'Оплата: ' + p.n,
         'Отримувач: ' + $('#fName').value.trim() + ', ' + $('#fTel').value.trim(),

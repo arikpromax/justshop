@@ -201,6 +201,12 @@
     if (T.sports_on != null) CFG.sportsOn = T.sports_on === '1';
     // рядок, що біжить, угорі сторінки: кожна фраза з нового рядка
     put('ticker', v => { CFG.ticker = String(v).split(/\r?\n/).map(s => s.trim()).filter(Boolean); });
+    /* акція «третя річ у подарунок»: код, кожна яка річ, від і до (мілісекунди).
+       Дати пише база разом зі своїми (set_gift_deal), знижку рахує теж вона */
+    CFG.deal = null;
+    put('deal', v => {
+      try { const d = JSON.parse(v); if (d.code && d.every > 1 && d.from < d.to) CFG.deal = d; } catch (e) {}
+    });
     put('address', v => { CFG.address = v; });
     put('map', v => { CFG.map = v; });
     put('seller_name', v => { CFG.sellerName = v; });
