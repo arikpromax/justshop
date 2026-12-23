@@ -991,7 +991,11 @@
       flakes = Array.from({ length: n }, () => make(rnd(0, Hh)));
     };
     const paint = () => {
-      ctx.clearRect(0, 0, W, Hh);
+      // стираємо цілими пікселями полотна: при дробовій висоті банера відеокарта
+      // не чистила останній рядок, і сніжинки лишали там білі рисочки
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       for (const f of flakes) {
         const x = f.x + Math.sin(f.ph) * f.sw;
         ctx.globalAlpha = f.a;
