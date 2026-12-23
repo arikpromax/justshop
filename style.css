@@ -379,6 +379,10 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .szpick button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .szpick button:disabled{opacity:.34;text-decoration:line-through;cursor:default;border-style:dashed}
 .szpick button:disabled:hover{border-color:var(--line)}
+/* лише в Telegram: розміру немає, але можна попросити повідомити */
+.szpick button.is-gone{opacity:.45;text-decoration:line-through;border-style:dashed}
+.szwait{font:inherit;font-weight:700;color:var(--acc);text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.szwait:disabled{opacity:.5}
 .prng{display:flex;align-items:center;gap:8px}
 .prng input{width:100%;height:38px;padding:0 10px;border:1px solid var(--line);font-family:var(--mono);font-size:12px;border-radius:var(--r)}
 /* Смуга з фільтрами лишається на очах, поки гортаєш каталог: інакше
@@ -772,7 +776,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .co{display:block}
 .co2{margin-top:clamp(26px,3.4vw,44px)}
 .co2__h{font-family:var(--dsp);font-weight:800;font-stretch:112%;text-transform:uppercase;line-height:.9;letter-spacing:-.022em;font-size:clamp(22px,3vw,38px);margin-bottom:clamp(18px,2.2vw,26px)}
-.co2__g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line)}
+.co2__g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
 .co2__c{background:var(--paper);padding:clamp(18px,2.2vw,28px)}
 .co2__c h3{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:500;color:var(--mut);padding-bottom:13px;margin-bottom:20px;border-bottom:1px solid var(--line)}
 .co2 .f{margin-bottom:16px}
@@ -829,7 +833,7 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .promo__x:hover{color:var(--tx)}
 .promo__err{margin:6px 0 0;font-size:12.5px;color:#d23b26}
 .promo__err:empty{display:none}
-@media (max-width:860px){.co2__g{grid-template-columns:1fr}}
+@media (max-width:860px){.co2__g{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- телефон: цілі під палець ---------- */
 @media (max-width:640px){

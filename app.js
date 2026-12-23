@@ -29,6 +29,18 @@
   const NB = ' ';
   const money = n => Math.round(n).toLocaleString('uk-UA').replace(/\s/g, NB) + NB + 'грн';
   const page = document.body.dataset.page || '';
+  /* Сайт відкрито всередині Telegram (вхід — tg.html): довантажуємо tg.js.
+     У звичайному браузері inTg = false, і нічого з цього не вмикається. */
+  const inTg = /[#&]tgWebAppData=/.test(location.hash) || (() => {
+    try { return !!JSON.parse(sessionStorage.getItem('__telegram__initParams') || '{}').tgWebAppData; } catch (e) { return false; }
+  })();
+  const tgReady = !inTg ? Promise.resolve(null) : new Promise(ok => {
+    const js = document.createElement('script');
+    js.src = document.currentScript.src.replace('app.js', 'tg.js');
+    js.onload = () => ok(window.JS_TG || null);
+    js.onerror = () => ok(null);
+    document.head.appendChild(js);
+  });
   const byId = id => PRODUCTS.find(p => p.id === id);
   const catName = id => (CATS.find(c => c.id === id) || {}).name || '';
   const sportName = id => (SPORTS.find(s => s.id === id) || {}).name || '';
@@ -38,7 +50,7 @@
   /* Лічильник Google Analytics (G-GHY3JJMR9Z у <head>), згодом до нього підключиться Google Ads.
      Перегляд товару, кошик, оформлення й покупка з сумою — щоб реклама вчилась на
      справжніх замовленнях. Тег заблокував браузер — сайт працює як завжди, подій просто немає. */
-  const gaEvent = (ev, params) => { try { if (typeof window.gtag === 'function') window.gtag('event', ev, params); } catch (e) {} };
+  const gaEvent = (ev, params) => { try { if (location.hostname !== 'localhost' && typeof window.gtag === 'function') window.gtag('event', ev, params); } catch (e) {} };
   const gaItem = (p, size, qty) => ({
     item_id: p.sku || String(p.id), item_name: p.name, item_brand: p.brand || '',
     item_category: catName(p.cat), item_variant: size || '',
@@ -1858,6 +1870,8 @@
     // один розмір на позицію — обирати нема з чого, ставимо одразу
     const oneSize = p.sizes.length === 1;
     if (oneSize) size = p.sizes[0];
+    // у Telegram розмір, якого немає, можна натиснути й попросити бота написати, коли він зʼявиться
+    const canWait = inTg && !!p.itemId;
     // головне фото плюс «Ще фото» — під плиткою стають маленькі квадратики
     const shots = [p.img].concat(p.pics || []).filter(Boolean);
     const showTable = p.cat !== 'aksesuary' && !/^(one size|універсальний)$/i.test(p.sizes[0] || '');
@@ -1882,8 +1896,8 @@
         <div class="pick">
           <div class="pick__h"><span>Розмір</span></div>
           ${oneSize
-            ? `<p class="onesize">${esc(p.sizes[0])}</p>`
-            : `<div class="szpick" id="szPick">${p.sizes.map(s => `<button type="button" data-s="${esc(s)}" aria-pressed="false"${sizeGone(s) ? ' disabled title="Немає в наявності"' : ''}>${esc(s)}</button>`).join('')}</div>
+            ? `<p class="onesize">${esc(p.sizes[0])}</p>${canWait && sizeGone(p.sizes[0]) ? '<p class="fmsg" id="szMsg"></p>' : ''}`
+            : `<div class="szpick" id="szPick">${p.sizes.map(s => `<button type="button" data-s="${esc(s)}" aria-pressed="false"${sizeGone(s) ? (canWait ? ' class="is-gone"' : ' disabled') + ' title="Немає в наявності"' : ''}>${esc(s)}</button>`).join('')}</div>
           <p class="fmsg" id="szMsg"></p>`}
           ${showTable ? `<button class="szlink" type="button" data-sizes="${sizeKind(p)}" data-sex="${sizeSex(p)}" data-brand="${shoeBrand(p)}">${icon('ruler')}Таблиця розмірів</button>` : ''}
         </div>
@@ -2103,9 +2117,31 @@
     }
 
     const szPick = $('#szPick');
+    const askWait = s => {
+      const m = $('#szMsg');
+      if (!m) return;
+      m.classList.remove('fmsg--ask');
+      m.innerHTML = (oneSize ? 'Зараз немає в наявності. ' : 'Розміру ' + esc(s) + ' зараз немає. ')
+        + '<button type="button" class="szwait">Повідомити, коли зʼявиться</button>';
+      $('.szwait', m).addEventListener('click', e => {
+        e.target.disabled = true;
+        tgReady.then(t => (t ? t.wait(p.itemId, dbSize(p, s)) : 'fail')).then(r => {
+          m.textContent = r === 'ok' ? 'Домовились: напишемо вам у Telegram, щойно зʼявиться.'
+            : r === 'deny' ? 'Щоб написати вам, боту потрібен дозвіл. Натисніть розмір ще раз.'
+            : 'Не вийшло: немає звʼязку. Спробуйте за хвилину.';
+        });
+      });
+    };
+    if (canWait && oneSize && sizeGone(p.sizes[0])) askWait(p.sizes[0]);
     if (szPick) szPick.addEventListener('click', e => {
       const b = e.target.closest('[data-s]');
       if (!b) return;
+      if (b.classList.contains('is-gone')) {
+        size = '';
+        $$('#szPick [data-s]').forEach(x => x.setAttribute('aria-pressed', 'false'));
+        askWait(b.dataset.s);
+        return;
+      }
       size = b.dataset.s;
       szPick.classList.remove('szpick--ask');
       const ask = $('#szMsg');
@@ -2410,14 +2446,19 @@
   /* Підпис платежу робить функція в Supabase — там лежить приватний ключ.
      Сюди приходять лише готові data й signature, а суму функція бере з бази. */
   function payGo(id, ref) {
-    const back = location.origin + location.pathname + '?paid=' + encodeURIComponent(ref) + '&o=' + id;
-    return fetch(JS_FN + '?pay=' + id + '&back=' + encodeURIComponent(back), { method: 'POST' })
+    const here = location.origin + location.pathname + '?paid=' + encodeURIComponent(ref) + '&o=' + id;
+    return tgReady.then(t => (t ? t.payBack(id, ref) : ''))
+      .then(back => fetch(JS_FN + '?pay=' + id + '&back=' + encodeURIComponent(back || here), { method: 'POST' }))
       .then(r => r.json())
       .then(r => {
         if (!r || r.ok === false) throw new Error((r && r.error) || 'pay');
         /* monobank дає готове посилання на свою сторінку оплати;
            форма лишилась для інших банків, якщо колись знадобляться. */
-        if (r.redirect) { rememberInvoice(r.invoice); location.href = r.redirect; return; }
+        if (r.redirect) {
+          rememberInvoice(r.invoice);
+          if (window.JS_TG) payInTg(id, ref, r.redirect); else location.href = r.redirect;
+          return;
+        }
         if (!r.data || !r.signature) throw new Error('pay');
         const f = document.createElement('form');
         f.method = 'POST'; f.action = r.url; f.acceptCharset = 'utf-8'; f.hidden = true;
@@ -2429,6 +2470,59 @@
         document.body.appendChild(f);
         f.submit();
       });
+  }
+
+  /* У Telegram сторінку банку відкриваємо у звичайному браузері телефона: лише там
+     працюють Apple Pay, Google Pay і застосунок monobank. Відкрити її Telegram дозволяє
+     тільки з натиску, тому — кнопка. Магазин тим часом сам чекає, коли гроші дійдуть. */
+  function payInTg(id, ref, url) {
+    const wrap = $('#co') || $('#done');
+    if (!wrap) return;
+    const sum = (readPaying() || {}).sum;
+    wrap.outerHTML = `<div class="done" id="done">
+      <h1 class="dsp h-md">Лишилось оплатити</h1>
+      <p class="lead" style="max-width:46ch;margin:0 auto">Відкриється захищена сторінка monobank: картка, Apple Pay чи Google Pay. Після оплати поверніться сюди. Замовлення чекає 10 хвилин.</p>
+      <p class="done__code">Номер ${esc(ref)}</p>
+      <div class="done__cta">
+        <button type="button" class="btn" id="payTg">${sum ? 'Оплатити ' + money(sum) : 'Оплатити'} ${icon('arrow')}</button>
+        <button type="button" class="btn btn--gh" id="payNo">Повернутись у кошик</button>
+      </div>
+    </div>`;
+    window.scrollTo({ top: 0 });
+    const cart0 = () => location.replace(location.pathname);     // кошик сам поверне речі й скасує замовлення
+    $('#payTg').addEventListener('click', () => JS_TG.open(url));
+    $('#payNo').addEventListener('click', cart0);
+    let timer = 0;
+    const ask = () => {
+      clearTimeout(timer);
+      if (!$('#payTg')) return;                                  // екран уже інший
+      if (document.hidden) return;                               // повернеться — спитаємо одразу
+      fetch(JS_FN + '?paystate=' + id + '&ref=' + encodeURIComponent(ref)).then(r => r.json()).then(r => {
+        if (!$('#payTg')) return;
+        if (r && r.ok && r.state === 'paid') { forgetPaying(); payScreen(id, ref, 'paid'); return; }
+        if (r && r.ok && (r.state === 'failed' || r.state === 'refunded' || r.status === 'cancelled')) { cart0(); return; }
+        timer = setTimeout(ask, 3000);
+      }).catch(() => { timer = setTimeout(ask, 5000); });
+    };
+    document.addEventListener('visibilitychange', ask);
+    timer = setTimeout(ask, 3000);
+  }
+
+  /* Під «Замовлення прийнято» й «Оплату отримали» в Telegram: звідки чекати номер ТТН.
+     Без дозволу бот писати не може — питаємо один раз, далі лишається кнопка. */
+  function tgNote() {
+    const box = $('#tgNote');
+    if (!box) return;
+    tgReady.then(t => {
+      if (!t) return;
+      const done = () => { box.textContent = 'Номер ТТН і звістка, що посилка приїхала, прийдуть вам у Telegram.'; };
+      const ask = () => t.askWrite().then(yes => {
+        if (yes) { done(); return; }
+        box.innerHTML = '<button type="button" class="btn btn--gh" id="tgYes">Отримати номер ТТН у Telegram</button>';
+        $('#tgYes').addEventListener('click', ask);
+      });
+      ask();
+    });
   }
 
   /* Екран після оплати. Банк повертає покупця сюди і коли вийшло, і коли
@@ -2456,11 +2550,13 @@
       <h1 class="dsp h-md">${title}</h1>
       <p class="lead" style="max-width:46ch;margin:0 auto">${lead}</p>
       <p class="done__code">Номер ${esc(ref)}</p>
+      ${ok && inTg ? '<p class="fhint" id="tgNote" style="margin-bottom:14px"></p>' : ''}
       <div class="done__cta">
         ${broken ? `<button type="button" class="btn" id="payAgain">Спробувати ще раз ${icon('arrow')}</button>`
           : `<a class="btn" href="katalog">Повернутися в каталог ${icon('arrow')}</a>`}
       </div>
     </div>`;
+    if (ok) tgNote();
     const again = $('#payAgain');
     if (again) again.addEventListener('click', () => {
       again.disabled = true; again.textContent = 'Відкриваю оплату…';
@@ -2521,17 +2617,26 @@
      його скасовує сам кошик (backToCart); а якщо браузер не знає рахунку,
      сторінка оплати не відкрилась — тоді екран, де можна спробувати ще раз. */
   const PAY_KEY = 'js_paying';
-  function readPaying() { try { return JSON.parse(sessionStorage.getItem(PAY_KEY) || 'null'); } catch (e) { return null; } }
-  function savePaying(p) { try { sessionStorage.setItem(PAY_KEY, JSON.stringify(p)); } catch (e) {} }
+  /* Telegram після оплати відкриває магазин заново, і памʼять вкладки зникає. Тому там
+     тримаємо довше, але не більше трьох годин: давнє замовлення в кошик не повертаємо. */
+  const payBox = () => (inTg ? localStorage : sessionStorage);
+  function readPaying() {
+    try {
+      const p = JSON.parse(payBox().getItem(PAY_KEY) || 'null');
+      if (p && inTg && Date.now() - p.at > 3 * 3600e3) { forgetPaying(); return null; }
+      return p;
+    } catch (e) { return null; }
+  }
+  function savePaying(p) { try { payBox().setItem(PAY_KEY, JSON.stringify(p)); } catch (e) {} }
   // lines — що лежало в кошику (щоб повернути, якщо покупець скасує),
   // invoice — номер рахунку monobank: за ним бот дозволяє скасувати неоплачене
-  function rememberPaying(id, ref, lines) {
+  function rememberPaying(id, ref, lines, sum) {
     const old = readPaying();
     const keep = old && old.id === id ? old : {};
-    savePaying({ id: id, ref: ref, at: Date.now(), lines: lines || keep.lines || [], invoice: keep.invoice || '' });
+    savePaying({ id: id, ref: ref, at: Date.now(), lines: lines || keep.lines || [], invoice: keep.invoice || '', sum: sum || keep.sum || 0 });
   }
   function rememberInvoice(inv) { const p = readPaying(); if (p && inv) { p.invoice = inv; savePaying(p); } }
-  function forgetPaying() { try { sessionStorage.removeItem(PAY_KEY); } catch (e) {} }
+  function forgetPaying() { try { payBox().removeItem(PAY_KEY); } catch (e) {} }
   function backFromBank() {
     const p = readPaying();
     // рахунок живе до 10 хвилин; далі замовлення однаково скасоване
@@ -3204,7 +3309,7 @@
          мовчить — сайт працює як раніше, просто без обліку. */
       let no = 'JS' + String(Date.now()).slice(-6);
       let saved = false;                 // замовлення в базі — його вже побачив бот
-      let oid = 0;
+      let oid = 0, sum = 0;
       const db = window.JS_DB;
       const dbLines = orderLines();
       if (db && dbLines.length) {
@@ -3239,7 +3344,8 @@
               dlv: form.dlv,
               payId: form.pay,
               cityRef: form.dlv === 'pickup' ? '' : (form.cityRef || ''),
-              branchRef: form.dlv === 'pickup' ? '' : (form.brRef || '')
+              branchRef: form.dlv === 'pickup' ? '' : (form.brRef || ''),
+              ...(inTg ? { from: 'Telegram' } : {})      // щоб продавець бачив, звідки замовлення
             },
             p_total: Math.round(cartSum()),
             // код лише коли застосований: без нього запит такий самий, як до промокодів
@@ -3260,7 +3366,8 @@
           toast('Щось уже забрали — перевірте кошик');
           return;
         }
-        if (res && res.ref) { no = res.ref; saved = true; oid = res.id; dropCache(); }
+        if (res && res.ref) { no = res.ref; saved = true; oid = res.id; sum = Math.round(Number(res.total) || 0); dropCache(); }
+        if (saved && oid && window.JS_TG) JS_TG.link(oid, no);   // кому слати номер ТТН
         /* Ціну рахує база за карткою товару. Якщо її змінили, поки людина
            оформлювала, кажемо чесно, скільки вийшло насправді. */
         const expect = form.promo ? form.promo.total : cartSum();
@@ -3330,7 +3437,7 @@
       if (saved && oid && form.pay === 'online') {
         const btn = $('button[form=ord]');
         if (btn) { btn.disabled = true; btn.textContent = 'Відкриваю оплату…'; }
-        rememberPaying(oid, no, ordered);
+        rememberPaying(oid, no, ordered, sum);
         form.name = $('#fName').value; form.tel = $('#fTel').value; form.note = $('#fNote').value;
         keepForm(form);                 // «Назад» з банку поверне кошик із заповненою формою
         payGo(oid, no).catch(() => payScreen(oid, no, 'broken'));
@@ -3346,6 +3453,7 @@
         ${saved ? `
         <p class="lead" style="max-width:46ch;margin:0 auto">Замовлення вже в нас. Незабаром звʼяжемося з вами за номером ${esc($('#fTel').value.trim())}, щоб підтвердити наявність і відправку.</p>
         <p class="done__code">Номер ${no}</p>
+        ${inTg ? '<p class="fhint" id="tgNote" style="margin-bottom:14px"></p>' : ''}
         <div class="done__cta">
           <a class="btn" href="katalog">Повернутися в каталог ${icon('arrow')}</a>
         </div>` : `
@@ -3357,6 +3465,7 @@
         </div>
         <p class="fhint" style="margin-top:22px">Не скопіювалося? <button type="button" class="line__x" id="again">Скопіювати ще раз</button></p>`}
       </div>`;
+      if (saved) tgNote();
       const again = $('#again');
       if (again) again.addEventListener('click', () => { send(text, 'order'); toast('Скопійовано'); });
       window.scrollTo({ top: 0, behavior: 'smooth' });

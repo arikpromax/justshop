@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Just shop</title>
+<script>
+/* Вхід у магазин із Telegram: сюди ведуть «Купити» під постом, меню бота й повернення з оплати.
+   Telegram кладе підписані дані покупця в адресу після # — ховаємо їх на час вкладки (той самий
+   ключ, що й у telegram-web-app.js) і одразу відкриваємо потрібну сторінку.
+     p2079 — товар, paid-80-2212-0080 — повернення з оплати, dostavka й інші — сторінка сайту. */
+(function () {
+  var p = {}, kept = false;
+  new URLSearchParams(location.hash.slice(1)).forEach(function (v, k) { p[k] = v; });
+  if (p.tgWebAppData) {
+    try { sessionStorage.setItem('__telegram__initParams', JSON.stringify(p)); sessionStorage.removeItem('js_tg_first'); kept = true; } catch (e) {}
+  }
+  var q = new URLSearchParams(location.search);
+  var s = q.get('go') || q.get('tgWebAppStartParam') || new URLSearchParams(p.tgWebAppData || '').get('start_param') || '';
+  var to = './', m;
+  if ((m = /^p(\d+)$/.exec(s))) to = 'tovar?id=p' + m[1];
+  else if ((m = /^paid-(\d+)-([\w-]+)$/.exec(s))) to = 'koshyk?paid=' + m[2] + '&o=' + m[1];
+  else if (/^(katalog|koshyk|dostavka|kontakty|posylka)$/.test(s)) to = s;
+  location.replace(to + (kept || !p.tgWebAppData ? '' : location.hash));
+})();
+</script>
+</head>
+<body></body>
+</html>
