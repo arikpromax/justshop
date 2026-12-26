@@ -512,6 +512,9 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
    порожня смужка, і рамка її обводила. Рамку прибрали, плитку
    зрівняли з фото: тепер межа проходить по самому знімку. */
 .pdp__media .plate{aspect-ratio:1;max-height:calc(100dvh - 250px)}
+/* Взуття знімають збоку, зверху й знизу порожньо — на телефоні плитка нижча.
+   Одяг не ріжемо: там голова, комір і низ штанів аж до краю. */
+@media (max-width:640px){.pdp__media--low .plate{aspect-ratio:1/.86}}
 .shot{position:relative}
 /* Над фото два пальці наближають сам знімок, а не сторінку: сторінці
    лишаємо тільки прокрутку вгору-вниз. Поки наближено — пальці цілком
@@ -635,6 +638,23 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 /* «Упс, не встигли»: невелике вікно по центру, щоб людина спокійно прочитала */
 .md--alert .md__box{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 2*var(--pad)));max-height:90vh;padding:clamp(24px,3vw,34px);text-align:center;animation:pop .26s var(--ease)}
 .md--alert .md__x{display:none}
+/* «Додано в кошик»: на компʼютері — віконце, на телефоні — аркуш знизу */
+.md--cart .md__box{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 2*var(--pad)));max-height:90vh;padding:26px;animation:pop .26s var(--ease)}
+.ad__h{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;letter-spacing:-.02em}
+.md .ad__h{margin:0 40px 18px 0}
+.ad__h .ic{flex:none;width:24px;height:24px;padding:4px;border-radius:50%;background:#1f8a4c;color:#fff}
+.ad__i{display:flex;align-items:center;gap:14px}
+.ad__i img{flex:none;width:72px;height:72px;object-fit:cover;background:var(--grey)}
+.ad__i b{display:block;font-size:15px;font-weight:500;line-height:1.3}
+.ad__i span{display:block;margin-top:5px;font-family:var(--mono);font-size:12px;color:var(--mut)}
+.md--cart .dealc{margin:16px 0 0}
+.ad__s{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:16px 0;padding-top:14px;border-top:1px solid var(--line);font-size:14.5px;color:var(--mut)}
+.ad__s b{font-family:var(--mono);font-size:17px;font-weight:600;color:var(--ink);white-space:nowrap}
+.md--cart .btn+.btn{margin-top:9px}
+@media (max-width:640px){
+  .md--cart .md__box{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;padding:22px var(--pad) calc(18px + env(safe-area-inset-bottom));animation:up .26s var(--ease)}
+}
+@keyframes up{from{transform:translateY(100%)}}
 .md--alert .md__lead{margin-left:auto;margin-right:auto}
 .alert__list{list-style:none;margin:0 0 22px;padding:0;text-align:left;border-top:1px solid var(--line)}
 .alert__list li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -1009,3 +1029,44 @@ body.menu-on::before{content:"";position:fixed;inset:0;z-index:55;background:rgb
 .doc__meta{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .doc__req{margin-top:clamp(28px,3.4vw,40px);padding:clamp(18px,2.2vw,26px);border:1px solid var(--line)}
 .doc__req p{margin:0}
+
+/* ---------- сторінка товару на телефоні ----------
+   Стоїть у кінці файлу навмисно: перебиває загальні правила вище.
+   .buy — смужка з ціною й кнопкою внизу екрана. */
+.buy{display:none}
+@media (max-width:640px){
+  [data-page=tovar] .page{padding-top:12px}
+  .pdp__back{margin-bottom:6px}
+  .pdp{gap:20px}
+  .pdp>div{min-width:0}
+  .shots{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .shots::-webkit-scrollbar{display:none}
+  .shots__b{flex:none;width:56px;height:56px}
+  /* ціна й розміри вище, опис — під кнопкою; хлібні крихти дублюють «Назад» */
+  .pdp__i{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center}
+  .pdp__i>*{grid-column:1/-1;min-width:0}
+  .pdp__i>nav{display:none}
+  .pdp h1{margin:6px 0 8px;font-size:23px;line-height:1.15}
+  .pdp__i>.price{grid-column:1}
+  .pdp__i>.stock{grid-column:2;justify-self:end;margin:0;max-width:160px;font-size:10px;letter-spacing:.05em;line-height:1.45}
+  .pdp__i>.price:has(s)+.stock{grid-column:1/-1;justify-self:start;max-width:none;margin-top:8px}
+  .pick{margin-top:16px}
+  .pdp__desc{order:1;margin:22px 0 0}
+  .usp{order:2;margin-top:22px}
+  .buy{position:fixed;left:0;right:0;bottom:0;z-index:48;display:flex;align-items:center;gap:12px;padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.06);transition:transform .22s var(--ease),visibility .22s}
+  .buy--off{transform:translateY(110%);visibility:hidden}
+  .buy__c{flex:none;width:48px;height:48px;display:grid;place-items:center;border:1px solid var(--line);color:var(--ink)}
+  .buy__c .ic{width:20px;height:20px}
+  .buy__p{flex:none;max-width:46%;font-family:var(--mono);line-height:1.25}
+  .buy__p b{display:block;font-size:17px;font-weight:600;white-space:nowrap}
+  .buy__p span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+  .buy .btn{flex:1;min-width:0;height:48px;padding:0 8px;white-space:nowrap}
+  /* поки смужка на екрані, «Підтримка» живе в ній, а меню й написи — над нею */
+  body[data-page=tovar]{padding-bottom:69px}
+  .has-buy .sup{bottom:80px}
+  .has-buy .sup__btn{display:none}
+  .has-buy #toast{bottom:84px!important}
+}
+@media (max-width:359px){
+  .buy__c{display:none}
+}

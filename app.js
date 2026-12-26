@@ -56,6 +56,7 @@
     item_category: catName(p.cat), item_variant: size || '',
     price: Math.round(priceOf(p, size)), quantity: qty || 1
   });
+  let picked = { id: '', size: '' };   // обраний розмір переживає перемальовку сторінки товару
   const gaViewed = new Set();          // перегляд товару — раз на сторінку, хоч товар і перемальовується
   let gaCheckout = false;              // початок оформлення — раз на відкриття кошика
   // якщо в товару є артикул постачальника — показуємо його: за ним шукають
@@ -268,6 +269,7 @@
   let cart = readCart();
 
   function addToCart(id, size, qty) {
+    cart = readCart();                  // в іншій вкладці могли щось покласти чи прибрати
     const line = cart.find(l => l.id === id && l.size === size);
     if (line) line.qty += qty || 1; else cart.push({ id, size, qty: qty || 1 });
     writeCart(cart);
@@ -327,6 +329,31 @@
   const NTH = { 2: 'Друга', 3: 'Третя', 4: 'Четверта', 5: 'Пʼята' };
   const dealName = d => (NTH[d.every] || 'Кожна ' + d.every + '-та') + ' річ у подарунок';
   const things = n => n + NB + (n % 10 === 1 && n % 100 !== 11 ? 'річ' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'речі' : 'речей');
+
+  // що дає акція при такому кошику — одне речення для кошика й для вікна «Додано»
+  function dealSay(d) {
+    const g = cartGift(), n = cartCount(), need = d.every - n % d.every;
+    if (!g) return `Додайте ще ${things(need)}, і найдешевша в кошику буде безкоштовна.`;
+    const names = cart.map((l, i) => { const p = cartItem(l.id); return g.gifts[i] && p ? p.name + (g.gifts[i] > 1 ? ' × ' + g.gifts[i] : '') : ''; }).filter(Boolean);
+    return `У подарунок: ${esc(names.join(', '))}.${n % d.every ? ` Додайте ще ${things(need)}, і безкоштовними будуть ${Math.floor(n / d.every) + 1}.` : ''}`;
+  }
+
+  /* Поклали річ — одразу питаємо, куди далі: оформлювати чи дивитися ще.
+     Раніше лише миготів напис, і людина не знала, що робити. */
+  function addedBox(p, size) {
+    const d = deal(), g = cartGift(), n = cartCount();
+    const m = modal('md--cart', `
+        <h2 class="ad__h">${icon('check')}Додано в кошик</h2>
+        <div class="ad__i">
+          ${p.img ? `<img src="${esc(p.img)}" alt="">` : ''}
+          <p><b>${esc(p.name)}</b><span>${/^(one size|універсальний)$/i.test(size) ? '' : 'Розмір ' + esc(size) + ' · '}${money(priceOf(p, size))}</span></p>
+        </div>
+        ${d ? `<div class="dealc"><b>${esc(d.code)}</b><span>${dealSay(d)}</span></div>` : ''}
+        <p class="ad__s"><span>У кошику ${things(n)}</span><b>${money(cartSum() - (g ? g.discount : 0))}</b></p>
+        <a class="btn btn--wide" href="koshyk">Перейти до оформлення ${icon('arrow')}</a>
+        <button class="btn btn--gh btn--wide" type="button" data-x>Продовжити покупки</button>`);
+    $('.btn', m).focus({ preventScroll: true });
+  }
 
   /* ---------- дрібне ---------- */
   function toast(text) {
@@ -1959,7 +1986,7 @@
     const showTable = p.cat !== 'aksesuary' && !/^(one size|універсальний)$/i.test(p.sizes[0] || '');
 
     root.innerHTML = `
-      <div class="pdp__media">
+      <div class="pdp__media${p.cat === 'vzuttia' ? ' pdp__media--low' : ''}">
         <div class="shot" id="shot">
           ${plate(p, { sizes: false, pics: shots })}
           ${shots.length > 1 ? `
@@ -1968,7 +1995,7 @@
         </div>
         ${shots.length > 1 ? `<div class="shots" id="shots">${shots.map((u, i) => `<button type="button" class="shots__b${i ? '' : ' on'}" data-u="${esc(u)}" aria-label="Фото ${i + 1}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : ''}
       </div>
-      <div>
+      <div class="pdp__i">
         <nav class="mono" style="color:var(--mut);margin-bottom:14px"><a href="katalog">Каталог</a> / <a href="${catUrl(p.cat)}">${esc(catName(p.cat))}</a></nav>
         <span class="pdp__brand">${p.brand ? esc(p.brand) + ' · ' : ''}${sku(p)}</span>
         <h1>${esc(p.name)}</h1>
@@ -1994,6 +2021,11 @@
           <li>${icon('box')}<span><b>Самовивіз у Києві</b><span>${esc(CFG.pickup)}</span></span></li>
           <li>${icon('clock')}<span><b>Обмін 14 днів</b><span>Якщо річ не носили й бірки на місці.</span></span></li>
         </ul>
+        <div class="buy" id="buy">
+          ${$('#sup') ? `<button class="buy__c" type="button" id="buySup" aria-label="Підтримка">${icon('chat')}</button>` : ''}
+          <p class="buy__p"><b id="buyP"></b><span id="buyS"></span></p>
+          <button class="btn" type="button" id="buyB"></button>
+        </div>
       </div>`;
 
     /* Гортання фото: стрілки на самому знімку, мініатюри під ним,
@@ -2224,29 +2256,75 @@
         askWait(b.dataset.s);
         return;
       }
-      size = b.dataset.s;
+      pick(b.dataset.s);
+    });
+    function pick(s) {
+      size = s;
+      picked = { id: p.id, size };
       szPick.classList.remove('szpick--ask');
       const ask = $('#szMsg');
       if (ask) ask.classList.remove('fmsg--ask');
-      $$('#szPick [data-s]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      $$('#szPick [data-s]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.s === s)));
       $('#pdpPrice').innerHTML = priceHtml(p, size);
       // останні одиниці варто показати ще до кошика
       $('#szMsg').textContent = lowLeft(p, size) ? 'Залишилось ' + avail(p, size) : '';
-    });
+      paintBuy();
+    }
     const cta = $('#add') || $('#ask');
+
+    /* ---------- смужка покупки внизу екрана (телефон) ----------
+       На телефоні велика кнопка стоїть нижче першого екрана: у грудні 2026
+       товар відкрили 659 людей, а в кошик поклали 26. Смужка тримає ціну й
+       кнопку на очах, а щойно велика кнопка на екрані — ховається. */
+    const buy = $('#buy'), buyB = $('#buyB');
+    function paintBuy() {
+      const n = p.sizes.filter(s => !sizeGone(s)).length;
+      $('#buyP').textContent = (!size && p.from ? 'від ' : '') + money(size ? priceOf(p, size) : p.price);
+      $('#buyS').textContent = cta.id === 'ask' ? 'Під запит'
+        : !size ? n + NB + (n % 10 === 1 && n % 100 !== 11 ? 'розмір' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'розміри' : 'розмірів')
+        : /^(one size|універсальний)$/i.test(size) ? 'Один розмір' : 'Розмір ' + size;
+      buyB.textContent = cta.id === 'ask' ? 'Запитати' : size ? 'Додати в кошик' : 'Обрати розмір';
+    }
+    const seeBuy = () => {
+      const r = cta.getBoundingClientRect();
+      const on = r.top > innerHeight - 24 || r.bottom < 80;
+      buy.classList.toggle('buy--off', !on);
+      document.body.classList.toggle('has-buy', on);
+    };
+    paintBuy();
+    seeBuy();
+    let bt = 0;
+    watch(window, 'scroll', () => { if (!bt) bt = setTimeout(() => { bt = 0; seeBuy(); }, 60); }, { passive: true });
+    watch(window, 'resize', seeBuy);
+    buyB.addEventListener('click', () => {
+      if (cta.id === 'ask' || size) { cta.click(); return; }
+      askSize('Оберіть розмір');
+    });
+    if ($('#buySup')) $('#buySup').addEventListener('click', e => {
+      e.stopPropagation();                      // інакше цей самий дотик одразу закриє меню
+      const b = $('#sup .sup__btn');
+      if (b) b.click();
+    });
+    // підсвітити розміри й підвести до них
+    function askSize(text) {
+      const m = $('#szMsg');
+      if (m) { m.textContent = text; m.classList.add('fmsg--ask'); }
+      if (!szPick) return;
+      szPick.classList.remove('szpick--ask');
+      void szPick.offsetWidth;                  // щоб тремтіння повторилось на другий натиск
+      szPick.classList.add('szpick--ask');
+      szPick.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    // сторінку перемалювали зі свіжими залишками — обраний розмір лишається
+    // «Підтримка» намалювалась раніше за товар — хай перевірить, чи не закриває кнопку
+    window.dispatchEvent(new Event('scroll'));
+    if (szPick && picked.id === p.id && p.sizes.indexOf(picked.size) >= 0 && !sizeGone(picked.size)) pick(picked.size);
     if (cta.id === 'add') {
       cta.addEventListener('click', () => {
         if (!size) {
           /* Тиха сіра підказка лишалась непоміченою — людина тиснула
              кнопку ще раз і думала, що кошик зламаний. */
-          const m = $('#szMsg');
-          if (m) { m.textContent = 'Спершу оберіть розмір'; m.classList.add('fmsg--ask'); }
-          if (szPick) {
-            szPick.classList.remove('szpick--ask');
-            void szPick.offsetWidth;            // щоб тремтіння повторилось на другий натиск
-            szPick.classList.add('szpick--ask');
-            szPick.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          }
+          askSize('Спершу оберіть розмір');
           toast('Ви не обрали розмір');
           return;
         }
@@ -2254,11 +2332,12 @@
         const n = avail(p, size);
         if (inCart(p.id, size) + 1 > n) {
           const msg = n === 0 ? 'Цього розміру вже немає' : 'Більше немає: на складі ' + n;
-          if ($('#szMsg')) $('#szMsg').textContent = msg; else toast(msg);
+          if ($('#szMsg')) $('#szMsg').textContent = msg;
+          toast(msg);                           // напис біля розмірів може бути за екраном
           return;
         }
         addToCart(p.id, size, 1);
-        toast('Додано в кошик · ' + size);
+        addedBox(p, size);
       });
     }
 
@@ -3034,12 +3113,8 @@
       if (!box) return;
       box.hidden = !d;
       if (!d) { box.innerHTML = ''; return; }
-      const g = cartGift(), n = cartCount(), need = d.every - n % d.every;
-      const names = g ? cart.map((l, i) => { const p = cartItem(l.id); return g.gifts[i] && p ? p.name + (g.gifts[i] > 1 ? ' × ' + g.gifts[i] : '') : ''; }).filter(Boolean) : [];
-      const free = Math.floor(n / d.every);
-      box.innerHTML = `<b>${esc(d.code)}</b><span>${g
-        ? `У подарунок: ${esc(names.join(', '))}.${n % d.every ? ` Додайте ще ${things(need)}, і безкоштовними будуть ${free + 1}.` : ''}<small>Якщо повернете частину речей, ті, що лишились, рахуємо за звичайною ціною. Обміну розміру це не стосується.</small>`
-        : `Додайте ще ${things(need)}, і найдешевша в кошику буде безкоштовна.`}</span>`;
+      box.innerHTML = `<b>${esc(d.code)}</b><span>${dealSay(d)}${cartGift()
+        ? `<small>Якщо повернете частину речей, ті, що лишились, рахуємо за звичайною ціною. Обміну розміру це не стосується.</small>` : ''}</span>`;
     }
 
     function lines() {
@@ -3868,6 +3943,23 @@
     const s = readSaved();
     if (s.y > 0) { restoreY = s.y; restoreHref = s.h; restoreOff = s.off; restoreScroll(); }
   });
+
+  /* «Назад» часто дістає сторінку з памʼяті браузера такою, якою її лишили:
+     поклав річ, повернувся в каталог — а кошик угорі порожній. Те саме в
+     сусідній вкладці. Тож звіряємо кошик зі сховищем і оновлюємо лічильник. */
+  function syncCart() {
+    const now = readCart();
+    if (JSON.stringify(now) === JSON.stringify(cart)) return;
+    if (page === 'koshyk') { location.reload(); return; }   // там і рядки, і суми, і резерв
+    cart = PRODUCTS.length ? now.filter(l => cartItem(l.id)) : now;
+    paintCount();
+  }
+  addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    if ($('#md.md--cart')) closeModal();
+    syncCart();
+  });
+  addEventListener('storage', e => { if (e.key === CART_KEY && page !== 'koshyk') syncCart(); });
 
   function boot() {
     /* Спершу знімаємо таймери й слухачі від минулого малювання, і лише
